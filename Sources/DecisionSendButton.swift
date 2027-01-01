@@ -12,7 +12,7 @@ struct SendTitleMotion {
     }
 
     /// Where an item sits in the button.
-    enum Role: Equatable {
+    enum Role: Hashable {
         /// "Send" or "Change to", at the button's leading padding.
         case lead
         /// The words after `lead`, from where it ends.
@@ -30,29 +30,21 @@ struct SendTitleMotion {
         fileprivate var velocity: CGFloat = 0
         fileprivate(set) var stays = true
 
-        var id: String { "\(role) \(text)" }
-    }
+        struct ID: Hashable {
+            let role: Role
+            let text: String
+        }
 
-    /// One item as it is drawn: how far its leading edge is from the button's, and where it fades, in its own points.
-    struct Drawn: Equatable, Identifiable {
-        let item: Item
-        let x: CGFloat
-        let opacity: CGFloat
-        /// Fully clear up to the first and past the last, and fully drawn between the middle two.
-        let fade: (CGFloat, CGFloat, CGFloat, CGFloat)?
-
-        var id: String { item.id }
-
-        static func == (a: Self, b: Self) -> Bool { a.item == b.item && a.x == b.x && a.opacity == b.opacity }
+        var id: ID { ID(role: role, text: text) }
     }
 
     static let height: CGFloat = 28
     static let padding: CGFloat = 12
-    /// Words are gone this far before the button's edge.
+    /// Words fade from `padding` to this far before the button's edge.
     static let margin: CGFloat = 2
     static let spinnerWidth: CGFloat = 16
     static let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-    private static let leads = ["Send", "Change to"]
+    private static let leads = ["Send", "Change to"], leadWidths = Dictionary(uniqueKeysWithValues: leads.map { ($0, measured($0)) })
 
     private static let widthDuration = 0.3, widthBounce = 0.12, inDuration = 0.22, outDuration = 0.1
     /// Words that are going hold back the ones after them until they are this faint.
@@ -141,166 +133,61 @@ struct SendTitleMotion {
 
     mutating func settle() { step(0, motion: 0, fades: 0) }
 
-    var drawn: [Drawn] {
-        items.map { item in
-            Drawn(item: item, x: x(of: item), opacity: min(1, max(0, item.opacity)), fade: fade(of: item))
-        }
-    }
+    func opacity(of id: Item.ID) -> CGFloat { min(1, max(0, items.first { $0.id == id }?.opacity ?? 0)) }
 
-    private func x(of item: Item) -> CGFloat {
+    /// How far an item's leading edge is from the button's.
+    func x(of item: Item) -> CGFloat {
         switch item.role {
         case .lead: Self.padding
-        case .rest(let lead): Self.padding + Self.measured(lead)
+        case .rest(let lead): Self.padding + (Self.leadWidths[lead] ?? 0)
         case .whole, .spinner: (width - item.width) / 2
         }
     }
+}
 
-    private func fade(of item: Item) -> (CGFloat, CGFloat, CGFloat, CGFloat)? {
-        let edge = width - x(of: item), far = CGFloat.greatestFiniteMagnitude
-        switch item.role {
-        case .lead, .rest:
-            return edge - Self.padding >= item.width ? nil : (-far, -far, edge - Self.padding, edge - Self.margin)
-        case .whole:
-            let left = -x(of: item)
-            return left <= -Self.padding ? nil : (left + Self.margin, left + Self.padding, edge - Self.padding, edge - Self.margin)
-        case .spinner:
-            return nil
+/// The title's way to its rest, worked out when it changes: a step for each refresh.
+struct SendTitleRun {
+    static let step = 1.0 / 120
+    /// Longer than any way.
+    private static let mostSteps = 600
+
+    let start: CFTimeInterval
+    let steps: [SendTitleMotion]
+    let rest: SendTitleMotion
+    private let motion: Double, fades: Double
+
+    init(_ title: SendTitleMotion, from start: CFTimeInterval = 0, motion: Double = 0, fades: Double = 0) {
+        var steps: [SendTitleMotion] = [], next = title
+        while !next.isAtRest, steps.count < Self.mostSteps {
+            steps.append(next)
+            next.step(Self.step, motion: motion, fades: fades)
         }
+        next.settle()
+        (self.start, self.steps, rest, self.motion, self.fades) = (start, steps, next, motion, fades)
+    }
+
+    func title(at time: CFTimeInterval) -> SendTitleMotion {
+        let passed = max(0, time - start), index = Int(passed / Self.step)
+        guard steps.indices.contains(index) else { return rest }
+        var title = steps[index]
+        title.step(passed - Double(index) * Self.step, motion: motion, fades: fades)
+        return title
     }
 }
 
-/// Runs the motion on the display's refreshes while there is any.
-@MainActor
-private final class SendTitleClock: ObservableObject {
-    @Published private(set) var title: SendTitleMotion
-    private var face: SendTitleMotion.Face
-    private var link: ScreenLink?
-    private var last: CFTimeInterval?
-
-    init(_ face: SendTitleMotion.Face) {
-        self.face = face
-        title = SendTitleMotion(face)
-    }
-
-    func show(_ face: SendTitleMotion.Face) {
-        guard face != self.face else { return }
-        self.face = face
-        title.show(face)
-        if NSScreen.screens.isEmpty { return title.settle() }
-        guard link == nil else { return }
-        last = CACurrentMediaTime()
-        link = ScreenLink(self, #selector(refreshed), name: "decision-send")
-    }
-
-    func stop() {
-        link?.invalidate()
-        link = nil
-        if !title.isAtRest { title.settle() }
-    }
-
-    @objc private func refreshed(_ link: CADisplayLink) {
-        let now = CACurrentMediaTime()
-        var next = title
-        next.step(now - (last ?? now), motion: Settings.shared.motionScale, fades: Settings.shared.fadeScale)
-        last = now
-        title = next
-        if next.isAtRest { stop() }
-    }
-}
-
-struct DecisionSendButton: View {
+struct DecisionSendButton: NSViewRepresentable {
     enum Look { case quiet, ready, warning }
 
     let face: SendTitleMotion.Face
     let look: Look
-    let enabled: Bool
     let action: () -> Void
-    @StateObject private var clock: SendTitleClock
-    @Environment(\.colorScheme) private var colorScheme
 
-    private static let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+    func makeNSView(context: Context) -> SendButtonView { SendButtonView(face, look) }
 
-    init(face: SendTitleMotion.Face, look: Look, enabled: Bool, action: @escaping () -> Void) {
-        self.face = face
-        self.look = look
-        self.enabled = enabled
-        self.action = action
-        _clock = StateObject(wrappedValue: SendTitleClock(face))
+    func updateNSView(_ view: SendButtonView, context: Context) {
+        view.onPress = action
+        view.show(face, look, isEnabled: context.environment.isEnabled)
     }
 
-    private var fill: Color {
-        switch look {
-        case .quiet: .primary.opacity(colorScheme == .dark ? 0.13 : 0.1)
-        case .ready: .accentColor
-        case .warning: Color(nsColor: .systemRed)
-        }
-    }
-
-    private var words: Color {
-        guard look == .quiet else { return .white }
-        return colorScheme == .dark ? .white.opacity(0.6) : .black.opacity(0.5)
-    }
-
-    var body: some View {
-        let title = clock.title
-        Button(action: action) {
-            ZStack(alignment: .leading) {
-                ForEach(title.drawn) { drawn in
-                    part(drawn).frame(width: drawn.item.width, alignment: .leading)
-                        .mask { Fade(stops: drawn.fade, width: drawn.item.width) }
-                        .opacity(drawn.opacity)
-                        .offset(x: drawn.x)
-                }
-            }
-            .frame(width: title.width, height: SendTitleMotion.height, alignment: .leading)
-            .foregroundStyle(words)
-            .background(fill)
-            .animation(Anim.spring(0.25 * Settings.shared.fadeScale), value: look)
-            .clipShape(Self.shape)
-            .contentShape(Self.shape)
-        }
-        .buttonStyle(FilledStyle())
-        .disabled(!enabled)
-        .accessibilityLabel(spoken)
-        .onChange(of: face) { clock.show(face) }
-        .onDisappear { clock.stop() }
-    }
-
-    /// The plain style dims a disabled button at once, while `look` changes on a fade.
-    private struct FilledStyle: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label.opacity(configuration.isPressed ? 0.8 : 1)
-        }
-    }
-
-    private var spoken: String {
-        if case .title(let words) = face { words } else { "Sending" }
-    }
-
-    @ViewBuilder private func part(_ drawn: SendTitleMotion.Drawn) -> some View {
-        if drawn.item.role == .spinner {
-            ProgressView().controlSize(.small).tint(.white)
-        } else {
-            Text(drawn.item.text).font(Font(SendTitleMotion.font as CTFont)).lineLimit(1).fixedSize()
-        }
-    }
-
-    /// Fades words out towards the button's edges.
-    private struct Fade: View {
-        let stops: (CGFloat, CGFloat, CGFloat, CGFloat)?
-        let width: CGFloat
-
-        /// A gradient the window server draws. A `Canvas` here had the words painted again at each step.
-        var body: some View {
-            LinearGradient(stops: gradient, startPoint: .leading, endPoint: .trailing).padding(-SendTitleMotion.padding)
-        }
-
-        private var gradient: [Gradient.Stop] {
-            guard let stops else { return [.init(color: .black, location: 0), .init(color: .black, location: 1)] }
-            let span = width + 2 * SendTitleMotion.padding
-            return [(stops.0, 0), (stops.1, 1), (max(stops.1, stops.2), 1), (max(stops.1, stops.3), 0)].map { place, alpha in
-                .init(color: .black.opacity(alpha), location: min(1, max(0, (place + SendTitleMotion.padding) / span)))
-            }
-        }
-    }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: SendButtonView, context: Context) -> CGSize? { nsView.restSize }
 }

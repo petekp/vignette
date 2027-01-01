@@ -12,7 +12,9 @@ final class DecisionRailPanel {
     private let bar: AnnotatorToolbar.Model
     /// The open card's rail, nil while the open card asks nothing.
     private(set) var model: DecisionRailModel?
-    private var hosting: NSHostingView<Root>?
+    private var view: DecisionRailView?
+    /// Where the press that is down goes, until it ends.
+    private var press = DecisionRailView.Press.stays
     private var hideGeneration = 0
     /// Where `place` last put the rail, so a change in its height updates `railFrame`.
     private var placed: (frame: NSRect, room: NSRect)?
@@ -41,13 +43,6 @@ final class DecisionRailPanel {
     var onReturn: (() -> Void)?
     var onMessageEnd: (() -> Void)?
     var onClose: (() -> Void)?
-
-    /// The rail of one opening. SwiftUI would keep the last opening's state in the next one's view: a height it
-    /// had measured already is not reported again, so the new model never got one.
-    private struct Root: View {
-        let rail: DecisionRailView
-        var body: some View { rail.id(ObjectIdentifier(rail.model)) }
-    }
 
     /// The rail's height before its content has been measured once.
     static let unmeasuredHeight: CGFloat = 380
@@ -81,39 +76,35 @@ final class DecisionRailPanel {
         }
         let model = DecisionRailModel(rail: DecisionRail(card: card, sent: sent))
         model.shown = self.model?.shown ?? false
-        model.frames.screen = { [weak panel] in panel?.screen ?? NSScreen.main }
         self.model = model
-        let rail = DecisionRailView(model: model, bar: bar,
-                                    onStage: { [weak self] in self?.onStage?($0) },
-                                    onChangeAnswer: { [weak self] in self?.onChangeAnswer?() },
-                                    onKeepAnswer: { [weak self] in self?.onKeepAnswer?() },
-                                    onShow: { [weak self] in self?.onShow?($0) },
-                                    onPoint: { [weak self] in self?.onPoint?($0) },
-                                    onSend: { [weak self] in self?.onSend?() },
-                                    onReturn: { [weak self] in self?.onReturn?() },
-                                    onMessageEnd: { [weak self] in self?.onMessageEnd?() },
-                                    onClose: { [weak self] in self?.onClose?() },
-                                    onType: { [weak self] in self?.onType?() },
-                                    onChooseSession: { [weak self] in self?.onChooseSession?() },
-                                    onFocusField: { [weak self] in self?.focusField() })
+        let actions = DecisionRailView.Actions(
+            onStage: { [weak self] in self?.onStage?($0) }, onChangeAnswer: { [weak self] in self?.onChangeAnswer?() },
+            onKeepAnswer: { [weak self] in self?.onKeepAnswer?() }, onShow: { [weak self] in self?.onShow?($0) },
+            onPoint: { [weak self] in self?.onPoint?($0) }, onSend: { [weak self] in self?.onSend?() },
+            onReturn: { [weak self] in self?.onReturn?() }, onMessageEnd: { [weak self] in self?.onMessageEnd?() },
+            onClose: { [weak self] in self?.onClose?() }, onType: { [weak self] in self?.onType?() },
+            onChooseSession: { [weak self] in self?.onChooseSession?() }, onFocusField: { [weak self] in self?.focusField() })
         heightWatch = model.$naturalHeight.removeDuplicates().scan((old: 0, new: 0)) { (old: $0.new, new: $1) }.dropFirst().sink { [weak self] height in
             DispatchQueue.main.async {
                 self?.placeAgain(wasMeasured: height.old > 0)
                 self?.followCaret()
             }
         }
-        if let hosting {
-            hosting.rootView = Root(rail: rail)
-        } else {
-            let hosting = NSHostingView(rootView: Root(rail: rail))
-            hosting.sizingOptions = []
-            hosting.autoresizingMask = [.width, .height]
-            let content = PointerView()
-            content.onPointer = { [weak self] in self?.passMouseBesideRail() }
-            content.addSubview(hosting)
-            panel.contentView = content
-            self.hosting = hosting
+        let content = panel.contentView as? PointerView ?? PointerView()
+        content.onPointer = { [weak self] point in
+            self?.passMouseBesideRail()
+            self?.view?.point(at: point)
         }
+        if panel.contentView !== content { panel.contentView = content }
+        if let before = view {
+            before.isHidden = true
+            AfterCommit.inTurn { before.removeFromSuperview() }
+        }
+        let view = DecisionRailView(model: model, bar: bar, actions: actions)
+        view.pointer = { [weak self] in self?.pointerInPanel }
+        view.frame = content.bounds
+        content.addSubview(view)
+        self.view = view
     }
 
     /// Puts the rail beside `frame`, the picture, inside `room`, the screen's visible frame: its top
@@ -134,7 +125,6 @@ final class DecisionRailPanel {
         let column = NSRect(x: rail.minX, y: room.minY + margin, width: rail.width, height: tall)
         let framed = column.insetBy(dx: -DecisionRailView.padding, dy: -DecisionRailView.padding)
         if panel.frame != framed { panel.setFrame(framed, display: true) }
-        hosting?.frame = panel.contentView?.bounds ?? .zero
         passMouseBesideRail()
     }
 
@@ -146,13 +136,41 @@ final class DecisionRailPanel {
         let heard: () -> Void = { [weak self] in MainActor.assumeIsolated { self?.passMouseBesideRail() } }
         // While it ignores the mouse, only the windows under it hear the pointer.
         pointerWatch.append(GlobalEvents.shared.add(matching: events) { _ in heard() })
-        if let local = NSEvent.addLocalMonitorForEvents(matching: events, handler: { heard(); return $0 }) { pointerWatch.append(local) }
+        let presses: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged]
+        if let local = NSEvent.addLocalMonitorForEvents(matching: events.union(presses), handler: { [weak self] event in
+            heard()
+            return MainActor.assumeIsolated { self == nil ? event : self?.onWhatIsDrawn(event) }
+        }) { pointerWatch.append(local) }
         passMouseBesideRail()
     }
 
     private func stopWatchingPointer() {
         pointerWatch.forEach(GlobalEvents.shared.remove)
         pointerWatch = []
+    }
+
+    /// A press while the rail moves, put where the part drawn under it comes to rest: AppKit finds a view there.
+    private func onWhatIsDrawn(_ event: NSEvent) -> NSEvent? {
+        guard event.window === panel, [.leftMouseDown, .leftMouseDragged, .leftMouseUp].contains(event.type) else { return event }
+        if event.type == .leftMouseDown {
+            press = view?.press(at: event.locationInWindow) ?? .stays
+            if case .onWords = press { focusField() }
+        }
+        defer { if event.type == .leftMouseUp { press = .stays } }
+        let drift: CGSize
+        switch press {
+        case .stays: return event
+        case .onWords: return nil
+        case .moves(let far): drift = far
+        }
+        let place = NSPoint(x: event.locationInWindow.x + drift.width, y: event.locationInWindow.y + drift.height)
+        return NSEvent.mouseEvent(with: event.type, location: place, modifierFlags: event.modifierFlags, timestamp: event.timestamp, windowNumber: event.windowNumber,
+                                  context: nil, eventNumber: event.eventNumber, clickCount: event.clickCount, pressure: event.pressure)
+    }
+
+    private var pointerInPanel: NSPoint? {
+        let point = pointer()
+        return panel.frame.contains(point) ? panel.convertPoint(fromScreen: point) : nil
     }
 
     private func passMouseBesideRail() {
@@ -230,7 +248,8 @@ final class DecisionRailPanel {
 
 /// Says when the pointer moves over it, whichever app is active.
 private final class PointerView: NSView {
-    var onPointer: (() -> Void)?
+    /// Where it is in the window, or nil once it has left.
+    var onPointer: ((NSPoint?) -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -240,8 +259,9 @@ private final class PointerView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func mouseEntered(with event: NSEvent) { onPointer?() }
-    override func mouseMoved(with event: NSEvent) { onPointer?() }
+    override func mouseEntered(with event: NSEvent) { onPointer?(event.locationInWindow) }
+    override func mouseMoved(with event: NSEvent) { onPointer?(event.locationInWindow) }
+    override func mouseExited(with event: NSEvent) { onPointer?(nil) }
 }
 
 private extension NSTextView {
@@ -291,7 +311,6 @@ final class DecisionRailModel: ObservableObject {
     /// The most the rail may be: the screen's height between its margins.
     @Published var room: CGFloat = .greatestFiniteMagnitude
     let place = DecisionRailPlace()
-    let frames = DecisionRailFrames()
     private var hintGeneration = 0
     private var swap: Task<Void, Never>?
 
@@ -349,30 +368,6 @@ final class DecisionRailModel: ObservableObject {
             hint = nil
         }
     }
-}
-
-/// Counts the screen's refreshes while the rail's height moves, for its `[frames]` line (`FrameMeter`). SwiftUI can draw
-/// more than one step in a refresh, which would hide a late one.
-@MainActor
-final class DecisionRailFrames {
-    private var link: ScreenLink?
-    private var moves = 0
-    var screen: @MainActor () -> NSScreen? = { NSScreen.main }
-
-    func start() {
-        moves += 1
-        guard link == nil else { return }
-        link = ScreenLink(self, #selector(refreshed), name: "decision-rail", fullRate: true, screen: screen)
-    }
-
-    func end() {
-        moves -= 1
-        guard moves == 0 else { return }
-        link?.invalidate()
-        link = nil
-    }
-
-    @objc private func refreshed(_ link: CADisplayLink) {}
 }
 
 /// How far under the top of the rail's panel the picture's top is. Apart from the model, since it
