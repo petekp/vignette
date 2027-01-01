@@ -34,6 +34,8 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   tick of `LiveWindows` reads it once too, and again after it orders an overlay, so each place there that orders one calls
   `orderChanged`. The first tick after a placing reads nothing (`hasJustPlaced`): a read then waits about 2 ms for the
   window server to order the overlay that the placing just ordered. At rest the look after it comes a tenth of a second later. A read takes about 1 ms of the 8.3 a refresh has, and more with many windows open.
+  One read in an opening waited 14 ms. So `LiveWindows` starts at rest, and reads at every refresh only once something may move a
+  window: a press, a key with Command, an app coming forward, or a move that Accessibility tells of.
 - A hold makes one overlay ahead, 0.1 s after its cursor shows, and the next 0.7 s after a mark took that one, since making
   one takes about 3 ms (`LiveInk.readyOverlay`). Made as the button goes down, it held up the frames of the press. It
   belongs to no window until a mark lands on one. The end of the hold closes one that no mark took.

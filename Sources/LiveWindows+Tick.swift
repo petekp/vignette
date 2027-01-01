@@ -5,7 +5,6 @@ extension LiveWindows {
     func start() {
         guard link == nil, !NSScreen.screens.isEmpty else { return }
         link = ScreenLink(self, #selector(tick))
-        activeUntil = CACurrentMediaTime() + 1
         monitors = [
             GlobalEvents.shared.add(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .keyDown]) { [weak self] event in
                 MainActor.assumeIsolated { self?.input(event) }
