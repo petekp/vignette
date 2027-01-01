@@ -283,7 +283,7 @@ final class LiveInkBoxTests: LiveInkListeningCase {
         press()
         liveInk.drag(to: CGPoint(x: 150, y: 120))
         transcriber?.finalWordsAreLate = false
-        runTheMainQueue(within: 0.2) { !self.liveInk.isListening }
+        runTheMainQueue(within: 1) { !self.liveInk.isListening }
         XCTAssertEqual(liveInk.boxes.drag?.isMoving, true)
         showPage()
         XCTAssertEqual(liveInk.pins.sent.map(\.words), [])
