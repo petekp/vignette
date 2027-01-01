@@ -41,7 +41,7 @@ final class LiveWindows {
     /// the window list alone would see only at the next tick, a tenth of a second later at rest.
     var watchers: [pid_t: AXObserver] = [:]
     /// Until when the tick runs at the display's rate: something may be moving a window.
-    var activeUntil: CFTimeInterval = 0
+    var activeUntil: CFTimeInterval = 0 { didSet { if activeUntil > oldValue { link?.rate = .default } } }
     var lastIdleTick: CFTimeInterval = 0
     var buttonDown = false
     /// Until when no overlay floats for being clear: another window is coming forward.
@@ -330,7 +330,10 @@ final class LiveWindows {
     // MARK: Windows
 
     private func tracked(_ target: Target) -> Tracked {
-        if let window = windows[target.id] { return window }
+        if let window = windows[target.id] {
+            follow(window, to: target.frame)
+            return window
+        }
         let host = target.pid == ProcessInfo.processInfo.processIdentifier
             ? Self.titledWindows().first { CGWindowID($0.windowNumber) == target.id } : nil
         let window = Tracked(id: target.id, pid: target.pid, app: target.app, frame: target.frame, host: host, overlay: takeSpare())

@@ -212,7 +212,7 @@ extension LiveWindows {
         // script or another app.
         guard active || now - lastIdleTick >= Self.leastRest else { return }
         lastIdleTick = now
-        link.preferredFrameRateRange = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
+        self.link?.rate = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
         guard !hasJustPlaced else { return hasJustPlaced = false }
         isTicking = true
         defer {
@@ -273,17 +273,7 @@ extension LiveWindows {
         }
         guard onScreen, let frame = WindowList.bounds(info) else { return }
         if frame != window.frame {
-            onMoved?(Set(window.pins.map(\.mark.id)))
-            let resized = frame.size != window.frame.size
-            window.frame = frame
-            if resized {
-                activeUntil = max(activeUntil, now + 0.6)
-                fitMarks(window)
-                fitOverlay(window)
-            } else {
-                window.overlay.move(over: frame)
-            }
-            window.moved = true
+            follow(window, to: frame)
         } else if window.moved, now >= activeUntil, !buttonDown {
             window.moved = false
             window.overlay.marks.readScreenBehindPins()
@@ -295,6 +285,22 @@ extension LiveWindows {
             window.showFrom = now
         }
         showAgain(window, now: now)
+    }
+
+    /// Takes the marks along to where the window is now.
+    func follow(_ window: Tracked, to frame: CGRect) {
+        guard frame != window.frame else { return }
+        onMoved?(Set(window.pins.map(\.mark.id)))
+        let resized = frame.size != window.frame.size
+        window.frame = frame
+        if resized {
+            activeUntil = max(activeUntil, CACurrentMediaTime() + 0.6)
+            fitMarks(window)
+            fitOverlay(window)
+        } else {
+            window.overlay.move(over: frame)
+        }
+        window.moved = true
     }
 
     /// Orders the overlay back above its window when another app's window, or the window's own app

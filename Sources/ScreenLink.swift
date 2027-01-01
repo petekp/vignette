@@ -68,6 +68,11 @@ final class ScreenLink {
         }
     }
 
+    /// How often it calls, which it keeps on another screen. Without effect with `fullRate`.
+    var rate = CAFrameRateRange.default {
+        didSet { if !fullRate { link?.preferredFrameRateRange = rate } }
+    }
+
     /// Calls `selector` on `target` with the `CADisplayLink` at each refresh, until `invalidate`.
     /// With `fullRate` a display that varies its rate is asked for its highest. With `thread` it calls
     /// there, and once more at most after `invalidate`. The log names the count `name`, or the target's type.
@@ -116,6 +121,8 @@ final class ScreenLink {
         if fullRate, let screen {
             let most = Float(screen.maximumFramesPerSecond)
             link?.preferredFrameRateRange = CAFrameRateRange(minimum: most, maximum: most, preferred: most)
+        } else {
+            link?.preferredFrameRateRange = rate
         }
         link?.isPaused = isPaused
         guard let link else { return }

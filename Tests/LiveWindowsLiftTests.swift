@@ -140,6 +140,22 @@ final class LiveWindowsLiftTests: XCTestCase {
         XCTAssertTrue(isOver(behind.overlay, front))
     }
 
+    @MainActor
+    func testAMarkPlacedOnAWindowThatHasJustMovedKeepsItsPlaceOnIt() {
+        let windows = LiveWindows(), host = titled(.normal), tracked = track(UUID(), on: host, in: windows, asAnotherApps: true)
+        defer {
+            windows.stop()
+            [tracked.overlay, host].forEach { $0.close() }
+        }
+        windows.askedForTree = [tracked.pid]
+        let moved = tracked.frame.offsetBy(dx: 30, dy: 50), onWindow = CGRect(x: 100, y: 90, width: 40, height: 20)
+        let mark = Mark(id: UUID(), geometry: .ellipse(onWindow.offsetBy(dx: moved.minX, dy: moved.minY)))
+        windows.pin(mark, to: LiveWindows.Target(id: tracked.id, pid: tracked.pid, app: nil, frame: moved))
+        XCTAssertEqual(tracked.pins.last?.mark.geometry, .ellipse(onWindow))
+        XCTAssertEqual(tracked.frame, moved)
+        XCTAssertEqual(tracked.overlay.frame, StateReport.flipped(moved))
+    }
+
     func testOnlyAnOrdinaryWindowOverAMarkCoversIt() {
         let mark = CGRect(x: 100, y: 100, width: 80, height: 60), over = CGRect(x: 150, y: 120, width: 300, height: 200)
         func window(_ id: CGWindowID, pid: pid_t = 2, layer: Int = 0, alpha: Double = 1, _ frame: CGRect) -> [String: Any] {
