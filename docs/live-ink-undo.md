@@ -12,6 +12,9 @@ which part, are in `docs/live-ink.md`. ADR 0047 says why live comments have a hi
   - A comment that goes with its words is one step, and so are comments that go together, as with
     `vignette://live-ink-clear` or their window closing. One the person emptied first comes back with the words it had
     before they deleted them, and what they changed before that is a step of its own.
+  - A move or a resize of a comment's box is one step, and so are arrow keys pressed less than a second apart. What was written before it is a step
+    of its own. Undo puts the box back and leaves the words as they are. Its step is passed over while the box cannot move, as after its
+    window closed. In a window that is smaller now the box goes back as near as it fits.
   - Sending makes no step, since Don't send, Esc and an ask's × take that back. The steps of a sent comment are
     passed over. They count again once it is unsent again.
 - A step counts only when the person sees its comment, as Return and Esc pass over one out of sight: not one under other windows, on a
@@ -28,12 +31,13 @@ which part, are in `docs/live-ink.md`. ADR 0047 says why live comments have a hi
   the field opens on the comment changed or put back last, with its caret where it was (`LiveInk.openFieldOnUndone`). It stays closed when
   that comment went, is out of sight, or a key cut the chord short.
 - Z is a Carbon hotkey (`HotKey`, no permission), held with the chord's modifiers only while the chord is held, no field
-  is up, no press is under way, no menu is being closed and a step counts (`LiveInk.holdUndo`). At any other time Z is the app's in front, and ends the
+  is up or its comment's box is selected and its newest step is a move, no press is under way, no menu is being closed and a step counts (`LiveInk.holdUndo`). At any other time Z is the app's in front, and ends the
   hold as any key does. The key is the one that types z with ⌘ in the keyboard layout in use.
   `ModifierChord` leaves it to the hotkey as it does Esc. Until it comes up, its repeats take back nothing more and reach
   no app and no field, also with the chord let go first.
 - While VoiceOver runs, Z is left to it: ⌃⌥ is VoiceOver's own pair.
-- With a comment's field open, ⌘Z and ⇧⌘Z are the field's, as in any text field. A step of it ends after three
+- With a comment's box selected, the chord and Z take back that box's moves and nothing of another comment.
+- With a comment's field open, ⌘Z and ⇧⌘Z are the field's, as in any text field, also while its box is selected. A step of it ends after three
   words and at a pause of a second (`LiveTypingUndo`), where AppKit would make one step of all that was typed.
 - There is no Redo with the chord held: Shift ends the chord.
 - A comment Esc took while its spoken words were still being recognised comes back by itself when they arrive, unsent and with

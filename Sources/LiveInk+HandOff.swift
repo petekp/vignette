@@ -150,13 +150,13 @@ extension LiveInk {
             handOff.cross(at: tip)
         }
         let crossing = handOff.crossing
-        if crossing.isOver || !onWindow.shown { return end(handOff) }
+        if crossing.isOver || !onWindow.shown { return endHandOff(handOff) }
         guard !HeldPins.shared.isWaiting(handOff.pin) else { return }
         windows.marksLayers.forEach { $0.showHeldBack(handOff.pin, at: crossing.onWindow) }
         surfaces.forEach { $0.overlay.marks.showHandedOff(handOff.pin, at: crossing.onSurface) }
     }
 
-    private func end(_ handOff: PinHandOff) {
+    func endHandOff(_ handOff: PinHandOff) {
         forget(handOff)
         windows.marksLayers.forEach { $0.reveal(handOff.pin) }
         surfaces.forEach { $0.overlay.endHandOff(handOff.pin, fading: false) }

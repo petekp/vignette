@@ -69,7 +69,8 @@ final class LivePacketPinsTests: XCTestCase {
         let covered = pinned(2, .point(CGPoint(x: 300, y: 350)), "Move this\nup"), outside = pinned(3, .point(CGPoint(x: 900, y: 350)), "Shorter?")
         XCTAssertEqual(try packet().sessionLine(pins: [shown]), "Pinned with Vignette's live ink on Google Chrome, \"Postcard\".")
         let notes = LivePacket.Alone(window: 9, app: "Notes", title: "Groceries", picture: Data(), ink: [covered.id, outside.id],
-                                     covered: [covered.id], outside: [outside.id])
+                                     covered: [covered.id], outside: [outside.id], capture: try packet().capture, frame: window,
+                                     drawn: [covered.id, outside.id])
         let windows = [LivePacket.Shown(app: "Google Chrome", title: "Postcard", frame: window), LivePacket.Shown(app: "Notes", title: "Groceries", frame: window)]
         XCTAssertEqual(try packet(alone: [notes], windows: windows).sessionLine(pins: [outside, covered, shown]),
                        "Pinned with Vignette's live ink on the screen, across Google Chrome \"Postcard\" and Notes \"Groceries\"."

@@ -10,7 +10,8 @@ live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
   the rule that decides whether an area or a point is placed. A drag that has not grown to that, or has shrunk back,
   has no veil (`LiveVeil.rest`). Boxes and marks an agent draws never dim, and neither does an answer's shape that a
   click picks.
-- It comes in as the box is drawn, and what is clear follows each step of the drag.
+- It comes in as the box is drawn, and what is clear follows each step of the drag. A box moved or resized while the veil is still up for it
+  takes the clear part with it.
 - Every box the person has drawn and not sent stays clear, on the display the newest one is on, unless another window
   covers it. A further box brings a new veil in while the one before it fades (`LiveInk.showVeil`).
 - `LiveVeilOpening` owns what is clear: the boxes, and nothing else. The Annotation Studio makes its opening the same way.

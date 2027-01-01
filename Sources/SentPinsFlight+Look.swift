@@ -71,6 +71,24 @@ extension SentPinsFlight {
     /// How long the areas' outlines take to fade as the first pin leaves.
     private static let outlineGoes: Double = 0.22
 
+    /// Pin `place`'s outline with `left` of its light, and with what its box's handles still are of their size.
+    private func outline(of place: Int, left: CGFloat) -> [PinGel.Shape] {
+        let pin = pins[place], box = boxes.indices.contains(place) ? boxes[place].look : LiveBoxLook()
+        guard let area = pin.area else { return [] }
+        var line = PinGel.Shape.outline(area, width: style.gelOutline, corner: style.gelOutlineCorner, tint: pin.tint, height: PinHeight.outline(style.elevation))
+        line.light = .outline(lit: box.lit * left)
+        let share = box.handles * left
+        guard share > 0 else { return [line] }
+        let corners = [area.minX, area.maxX].flatMap { x in [area.minY, area.maxY].map { CGPoint(x: x, y: $0) } }
+        return [line] + corners.flatMap { corner -> [PinGel.Shape] in
+            [.handle(at: corner, share: share, glow: LiveBoxLook.handleGlow, style: style, tint: pin.tint, lift: 0), .handleCore(at: corner, share: share, style: style)]
+        }
+    }
+
+    mutating func stepBoxes(dt: Double) {
+        for index in boxes.indices { boxes[index].step(dt: dt, at: .point(.zero), edge: nil) }
+    }
+
     /// The pins `time` after the flight began, or landed with nil.
     func look(at time: Double? = nil) -> SentPinsLook {
         let time = time.flatMap { $0 < length ? $0 : nil }
@@ -104,8 +122,7 @@ extension SentPinsFlight {
         var look = SentPinsLook(melted: [host], count: .init(number: count.number, centre: centre, opacity: count.opacity, size: count.size * size),
                                 light: springs.light(time - times.lands[0] + springs.lightLead))
         look.outlined = 1 - Self.smooth(CGFloat(time / Self.outlineGoes))
-        if look.outlined > 0 { look.outlines = pins.compactMap { pin in pin.area.map { .outline($0, width: style.gelOutline, corner: style.gelOutlineCorner, tint: pin.tint,
-                                                                                                                height: PinHeight.outline(style.elevation)) } } }
+        if look.outlined > 0 { look.outlines = pins.indices.flatMap { outline(of: $0, left: look.outlined) } }
         let unit = side * times.size
         /// The parts of the pin on the card so far, and how much of a part each is yet.
         var parts: [Part] = [Part(middle: centre, radius: grown / 2, stretch: host.drop?.stretch ?? .init(), share: Self.smooth((1.2 * side - left) / (0.6 * side)))]

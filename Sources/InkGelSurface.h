@@ -203,17 +203,17 @@ static GlassBody meltedSurface(float2 pixel, const device GelBox *boxes, uint co
     // Away from a join a drop's depth is a body's, so its edge stays as it is while a pin leaves and lands.
     float joined = -straightened(here.d, float4(right.d, left.d, down.d, up.d), corners, grows, here.shared);
     float depth = mix(depthOf(float3(swell, swells), here.radius), joined, smoothstep(0.0, 0.3, here.shared));
-    return GlassBody{swells, here.radius, depth, here.middle, here.first};
+    return GlassBody{swells, here.radius, depth, here.middle, here.first, float2(0)};
 }
 
 /// The surface of `box` alone.
 static GlassBody surface(float2 pixel, GelBox box) {
     if (box.rod > 0) {
         float3 at = rodAt(pixel, box);
-        return GlassBody{-at.x * at.yz, box.rod, box.rod - abs(at.x), float2(box.centre), 1};
+        return GlassBody{-at.x * at.yz, box.rod, box.rod - abs(at.x), float2(box.centre), 1, at.yz};
     }
     float3 swell = bodySwell(pixel, box);
-    return GlassBody{swell.yz, box.radius, depthOf(swell, box.radius), float2(box.centre), 1};
+    return GlassBody{swell.yz, box.radius, depthOf(swell, box.radius), float2(box.centre), 1, float2(0)};
 }
 
 static GlassState stateOf(GelBox box) {

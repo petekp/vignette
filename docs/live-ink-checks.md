@@ -12,6 +12,9 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
   `Tests/LiveInkReturnForWordsTests.swift` holds how Return waits for words still on their way.
   `Tests/LiveCommentHistoryTests.swift` holds which changes to unsent comments are steps, and
   `Tests/LiveInkUndoTests.swift` what an Undo does to the pins, their marks and the field.
+  `Tests/LiveBoxTests.swift` holds where a dragged box goes, whose press it is and how it moves, and
+  `Tests/LiveInkBoxTests.swift` a drag in live ink: its words, its steps of Undo, and a window that closed.
+  `Tests/LiveCapturedInkTests.swift` holds which picture stands in after a move.
   `Tests/LivePacketPinsTests.swift` holds how pins are drawn and named in what an ask sends.
   `Tests/SentPinsFlightTests.swift` holds how a sent comment's pin moves on its way, straight or round its card.
   `Tests/NoteCardWaitTests.swift` holds how a note card's wait ends, in any order of reply, turn end and delivery.
@@ -21,6 +24,8 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
 - `Tests/LiveKeyTapTests.swift` holds what becomes of each key typed with the chord held, and of
   those typed before the field has the keys. The tap itself needs
   posted or real keys: `scripts/input.swift` posts a held chord from a process trusted for Accessibility.
+- A drag of a box needs posted or real presses, since an event tap takes them. In a VM, `scripts/input.swift` posts them from a process
+  trusted for Accessibility, and `[state] liveInk.box` says what is selected, dragged and pointed at.
 - A script reaches the note with no hand on the keys: `live-ink-chord-down`, `live-ink-stroke` per
   pin, then `live-ink-chord-up` (all need `debug`). A VM's VNC cannot press ⌃⌥, so a VM check
   opens the note only this way, as `scripts/e2e/live_ink.py` does. The state's `liveInk.pins` lists the

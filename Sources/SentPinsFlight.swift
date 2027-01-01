@@ -34,6 +34,8 @@ struct SentPinsFlight: Equatable {
     /// The pin's tip at the card's corner, and the tint it lands in.
     var landing: CGPoint
     var landingTint: PinGel.Tint
+    /// How each pin's box moved as the pins left. Its light and its handles go on to nothing with its outline.
+    var boxes: [LiveBoxMotion] = []
     let style: PinStyle
     let melt: SentPinsMelt
     let springs: SentPinsLanding

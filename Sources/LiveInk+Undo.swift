@@ -42,14 +42,17 @@ extension LiveInk {
         func comments(_ entries: [LivePins.Entry]) -> [LiveCommentHistory.Comment] {
             asDrawn(entries).map { .init(pin: $0, caret: $0.entry.id == field ? caret.map(NSMaxRange) : nil) }
         }
-        undo.history.record(unsent: comments(pins.unsent), there: Set(pins.unsent.map(\.id)), asked: comments(pins.sent), field: field)
+        undo.history.record(unsent: comments(pins.unsent), there: Set(pins.unsent.map(\.id)),
+                            movable: Set(pins.unsent.map(\.id).filter { room(for: $0) != nil }), asked: comments(pins.sent), field: field)
     }
 
-    /// Whether an Undo may change a comment: the person sees it, or a comment that is gone would come back in sight.
+    /// Whether an Undo may change a comment: the person sees it, or a comment that is gone would come back in sight. With a box
+    /// selected, it changes only that one.
     var undoSight: LiveCommentHistory.Sight {
-        let waiting = waitingPins
+        let waiting = waitingPins, only = note == nil ? nil : boxes.selected
         var targets: [CGWindowID: LiveWindows.Target?] = [:]
         return { [windows] id, gone in
+            if let only, id != only { return false }
             guard let gone else { return !waiting.contains(id) }
             guard let window = gone.window else { return true }
             let target = targets[window] ?? windows.existing(id: window)
@@ -67,6 +70,11 @@ extension LiveInk {
         var going: [LivePins.Entry] = [], returning: [SentPin] = []
         for change in changes {
             let entry = pins.entry(change.id)
+            if let place = change.place {
+                putBoxBack(change.id, at: place)
+                undo.undone = Undone(id: change.id, caret: nil)
+                continue
+            }
             guard let before = change.before else {
                 if let entry { going.append(entry) }
                 continue

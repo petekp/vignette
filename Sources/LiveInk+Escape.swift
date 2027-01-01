@@ -35,6 +35,7 @@ extension LiveInk {
             menuOpen: note?.menuOpen == true,
             inking: isInking,
             pressing: press != nil,
+            draggingBox: boxes.drag?.isMoving == true,
             pinWaitsForMenu: pinWaitsForMenu,
             composing: fieldWithKeys?.isComposing == true,
             escapeKeepsChord: chord?.isHeld == true && keyTap?.fieldTakesKeys != true,
@@ -119,6 +120,8 @@ extension LiveInk {
         switch step {
         case .cancelPress:
             cancelPress()
+        case .cancelDrag:
+            endDrag(puttingBack: true)
         case .dropWaitingPin:
             dropWaitingPin()
         case .closeSessionList:

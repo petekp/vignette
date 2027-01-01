@@ -100,7 +100,8 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
 - Three pins that touch each other can close in a gap for a frame, a light speck inside the glass. `SentPinsGaps`
   makes the last one's neck narrower so the gap stays open, and fills it only where the pins themselves close it in:
   a filled gap is a lump for one frame.
-- `SentPinsFlight.look(at:)` is the whole flight as a function of time. Don't send plays it backwards from where it is.
+- `SentPinsFlight.look(at:)` is the whole flight as a function of time, but for the handles and the light of a box that was selected, which go on with the
+  springs they had (`SentPinsFlight.boxes`). Don't send plays it backwards from where it is, without them.
 - The flight is drawn on a clear panel over each screen that passes every press through (`SentPinsPanel`). Vignette's own captures leave it out.
 - The panels draw the flying copies all but clear, one more pin each refresh, since a gel's first drawing is the dear one. They also make two of the
   pictures the flight needs each refresh, or many pins would make the last of them in the air. The pictures of the pin on the card have room for the

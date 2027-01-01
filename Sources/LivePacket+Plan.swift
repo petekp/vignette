@@ -52,10 +52,14 @@ extension LivePacket {
         let window: CGWindowID
         let app: String?
         let title: String?
-        let picture: Data
+        var picture: Data
         let ink: [Mark.ID]
         let covered: [Mark.ID]
         let outside: [Mark.ID]
+        /// The window without the ink, where it stood, in global top-left points, and the ink drawn in.
+        let capture: CGImage
+        let frame: CGRect
+        let drawn: Set<Mark.ID>
     }
 
     /// How far round ink on no window an area reaches, in points.

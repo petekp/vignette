@@ -53,4 +53,22 @@ final class LiveCapturedInkTests: XCTestCase {
         XCTAssertEqual(marks?.first?.livePin?.tip, CGPoint(x: 400, y: 350))
         XCTAssertEqual(marks?.first?.livePin?.words, "this item")
     }
+
+    func testAPinMovedSinceAnOrdinaryCaptureNeedsANewOne() {
+        let then = pin(at: CGPoint(x: 400, y: 350)), now = LiveWindows.translated(then, by: CGVector(dx: 30, dy: 0))
+        let captured = LiveCapturedInk(ink: [then], new: [then.id], windows: [window: frame], showsMenu: false)
+        XCTAssertNil(captured.marks(for: [now], fresh: [now.id], windows: [window: frame]))
+    }
+
+    func testAPinMovesWithinTheCaptureOfAMenuWhichKeepsTheOthersWhereTheyWere() {
+        let style = UITweaks().markStyle, moved = pin(at: CGPoint(x: 400, y: 350)), other = pin(at: CGPoint(x: 300, y: 200))
+        var captured = LiveCapturedInk(ink: [moved, other], new: [moved.id, other.id], windows: [window: frame], showsMenu: true)
+        let area = LivePacket.Plan.area(CGRect(x: 50, y: 50, width: 500, height: 300), windows: [window], alone: [])
+        XCTAssertEqual(captured.room(for: moved.id, on: window, of: frame.size, in: .window(window)), CGRect(x: 0, y: 0, width: 600, height: 400))
+        XCTAssertEqual(captured.room(for: moved.id, on: window, of: frame.size, in: area), CGRect(x: 0, y: 0, width: 450, height: 250))
+        XCTAssertNil(captured.room(for: moved.id, on: 43, of: frame.size, in: .window(window)), "the picture does not show that window")
+        captured.move(moved.id, to: .point(CGPoint(x: 20, y: 30)), on: window, markStyle: style)
+        let marks = captured.marks(for: [moved, other], fresh: [moved.id, other.id], windows: [window: frame.offsetBy(dx: 200, dy: 0)])
+        XCTAssertEqual(marks?.compactMap { $0.livePin?.tip }, [CGPoint(x: 120, y: 130), CGPoint(x: 300, y: 200)])
+    }
 }

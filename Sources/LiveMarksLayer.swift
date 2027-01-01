@@ -48,6 +48,9 @@ final class LiveMarksLayer: CALayer {
     /// when its `anchor` is nil: `place` is in the marks' coordinates.
     var note: (panel: LiveNotePopover, place: PopoverPlace, takingKeys: Bool)?
     var holdsNote: Bool { note != nil }
+    /// Where the tip of the mark the note hangs from was as the note was hung, and how far the note has gone from there with it.
+    private var noteTip: CGPoint?
+    private var noteShift = CGVector.zero
 
     init(scale: CGFloat) {
         self.scale = scale
@@ -172,19 +175,25 @@ final class LiveMarksLayer: CALayer {
         guard let panel, let place, place.anchor.map({ drawn[$0] != nil }) ?? true else { note = nil; return }
         guard note?.panel !== panel || note?.place != place else { return }
         note = (panel, place, takingKeys)
+        noteTip = place.anchor.flatMap { drawn[$0]?.mark?.livePin?.tip }
+        noteShift = .zero
         placeNote()
     }
 
-    /// The marks go to a screen of another scale. Only pins draw at it; other marks keep the scale they were made at.
-    func setScale(_ scale: CGFloat) {
-        guard contentsScale != scale else { return }
-        contentsScale = scale
-        for record in drawn.values { record.pin?.setScale(scale) }
-    }
-
-    /// The marks came to rest over something else: each pin takes the edge that stands out there.
-    func readScreenBehindPins() {
-        for record in drawn.values { record.pin?.readScreen() }
+    /// Shows a pin where it is now, looking as `look` says. The note goes with its marker, `behind` it: whether it moved.
+    func put(_ mark: Mark, look: LiveBoxLook, noteBehind behind: CGVector, markStyle: MarkStyle) -> Bool {
+        guard let pin = mark.livePin, let layer = drawn[mark.id]?.pin else { return false }
+        drawn[mark.id]?.mark = mark
+        layer.box = look
+        layer.show(pin, id: mark.id, markStyle: markStyle)
+        guard note?.place.anchor == mark.id, let noteTip else { return false }
+        let tip = pin.put(at: pin.place.moved(by: look.sides)).tip
+        let shift = CGVector(dx: tip.x - noteTip.x + behind.dx, dy: tip.y - noteTip.y + behind.dy)
+        guard shift != noteShift else { return false }
+        noteShift = shift
+        placeNote()
+        keepPopoversOnScreen()
+        return true
     }
 
     /// Puts every reply and the note where their marks are now, after the layer moved in its window.
@@ -206,7 +215,7 @@ final class LiveMarksLayer: CALayer {
         guard let note, let host, let hostLayer = host.layer else { return }
         let record = note.place.anchor.flatMap { drawn[$0] }
         guard note.place.anchor == nil || record != nil else { return }
-        note.panel.hang(from: host, at: (record?.holder ?? self).convert(note.place.at, to: hostLayer), place: note.place,
+        note.panel.hang(from: host, at: (record?.holder ?? self).convert(note.place.at.offsetBy(dx: noteShift.dx, dy: noteShift.dy), to: hostLayer), place: note.place,
                         takingKeys: note.takingKeys)
         note.panel.follow(record.map(Self.opacity) ?? 1, duration: fade)
     }
@@ -357,22 +366,6 @@ final class LiveMarksLayer: CALayer {
         popovers.removeValue(forKey: id)?.close()
         guard let holder = drawn.removeValue(forKey: id)?.holder else { return }
         Self.fadeOut(holder)
-    }
-
-    /// Fades `layer` out over `removalFade` and takes it off.
-    static func fadeOut(_ layer: CALayer) {
-        let fade = removalFade
-        guard fade > 0, layer.opacity > 0 else { layer.removeFromSuperlayer(); return }
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { layer.removeFromSuperlayer() }
-        let out = CABasicAnimation(keyPath: "opacity")
-        out.fromValue = layer.presentation()?.opacity ?? layer.opacity
-        out.toValue = 0
-        out.duration = fade
-        out.timingFunction = CAMediaTimingFunction(name: .easeIn)
-        layer.opacity = 0
-        layer.add(out, forKey: "fade")
-        CATransaction.commit()
     }
 
     /// Whether a mark is meant to show, whatever a fade under way has got to.

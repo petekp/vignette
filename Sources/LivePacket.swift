@@ -46,10 +46,10 @@ struct LivePacket: @unchecked Sendable {
     let page: CGRect?
     let lines: [Line]
     /// The capture with the ink drawn in, sized for the reader.
-    let picture: Data
+    var picture: Data
     /// A part of the picture round the ink at full detail, for a picture too large to read whole after
     /// the reader's resize, with its rect in fractions of the picture.
-    let detail: (png: Data, box: CGRect)?
+    var detail: (png: Data, box: CGRect)?
     /// How light the screen is under the picture as the person sees it, coarsely, before the ink.
     let luminance: Luminance?
     /// The capture without the ink, at the display's scale. One window's shows its app's tooltip and open menus over it.
@@ -62,7 +62,7 @@ struct LivePacket: @unchecked Sendable {
     /// back; empty for a picture of one window.
     let windows: [Shown]
     /// For a picture of an area, each window holding ink the area does not show, alone.
-    let alone: [Alone]
+    var alone: [Alone]
     /// What the picture is of: a follow-up sends no picture only when this is the same.
     let subject: Subject
     /// For a picture of the screen, the parts it shows, in global top-left points: the windows the ink
@@ -220,7 +220,7 @@ struct LivePacket: @unchecked Sendable {
             try Task.checkCancellation()
             guard let window = content.windows.first(where: { $0.windowID == each.window }) else { continue }
             let own = ink.filter { inkWindows[$0.id] == each.window }
-            alone.append(try await picture(of: window, ink: own, plan: each, style: style, markStyle: markStyle))
+            alone.append(try await Self.alone(window, ink: own, plan: each, style: style, markStyle: markStyle))
         }
         let shown = (area?.windows ?? []).compactMap { id in
             content.windows.first { $0.windowID == id }.map { Shown(app: $0.owningApplication?.applicationName, title: $0.title, frame: $0.frame) }
@@ -234,28 +234,6 @@ struct LivePacket: @unchecked Sendable {
                           lines: assembled.lines, picture: assembled.picture, detail: assembled.detail,
                           luminance: assembled.luminance, capture: capture, bareWindow: bareWindow, windows: shown, alone: alone, subject: subject,
                           shownRegions: shownRegions, onPanels: onPanels, appBundleID: appBundleID)
-    }
-
-    @MainActor
-    private static func picture(of window: SCWindow, ink: [Mark], plan: Plan.Alone, style: TextStyle,
-                                markStyle: MarkStyle) async throws -> Alone {
-        let frame = window.frame
-        let capture: CGImage
-        do {
-            capture = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window),
-                                                                 configuration: configuration(frame, scale: scale(at: CGPoint(x: frame.midX, y: frame.midY))))
-        } catch {
-            throw captureFailed(error)
-        }
-        let picture = try await Task.detached(priority: .userInitiated) { () throws -> Data in
-            guard let inked = draw(ink, on: capture, frame: frame, style: style, markStyle: markStyle),
-                  let data = png(inked, scale: Stitch.readerScale(CGSize(width: inked.width, height: inked.height))) else {
-                throw Failure(reason: "Vignette couldn't draw the ink into the picture.", detail: "alone")
-            }
-            return data
-        }.value
-        return Alone(window: plan.window, app: window.owningApplication?.applicationName, title: window.title, picture: picture,
-                     ink: plan.ink, covered: plan.covered, outside: plan.outside)
     }
 
     /// What `assemble` makes, and when it was done. Unchecked for the packet's reason: its lines'
@@ -280,16 +258,7 @@ struct LivePacket: @unchecked Sendable {
         guard let picture = png(inked, scale: readerScale) else {
             throw Failure(reason: "Vignette couldn't draw the ink into the picture.", detail: "png")
         }
-        var detail: (Data, CGRect)?
-        // Fewer pixels than points after the resize: small text no longer reads, so the part round the
-        // ink goes as well, at full detail.
-        if readerScale * pixels.width / frame.width < 1, let box = detailBox(around: ink, in: frame),
-           let crop = inked.cropping(to: CGRect(x: box.minX * pixels.width, y: box.minY * pixels.height,
-                                                width: box.width * pixels.width, height: box.height * pixels.height).integral),
-           let png = png(crop, scale: Stitch.readerScale(CGSize(width: crop.width, height: crop.height))) {
-            detail = (png, box)
-        }
-        return Assembled(lines: lines, picture: picture, detail: detail,
+        return Assembled(lines: lines, picture: picture, detail: detail(of: inked, around: ink, in: frame, readerScale: readerScale),
                          luminance: Luminance(seen ?? capture, frame: frame), at: Date())
     }
 

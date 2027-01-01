@@ -6,18 +6,6 @@ import QuartzCore
 /// copies show. The card draws the landing, and the copies go as it begins.
 @MainActor
 final class SentPinsTrip {
-    private enum Phase {
-        /// The copies are drawn over the pins, all but clear, until the display has shown them.
-        case ready
-        case out
-        /// The card draws the pins. The copies wait, all but clear, in case the send is taken back.
-        case landed
-        case back
-        /// The copies fade: the card or the window they fly to is out of sight.
-        case fading(from: CFTimeInterval, then: () -> Void)
-        case over
-    }
-
     /// The longest the pins wait for their card to come up once they may leave.
     private static let longestWait: CFTimeInterval = 1
     /// How long after the flight the pins wait for a card that is not drawn or does not stand still.
@@ -232,6 +220,7 @@ final class SentPinsTrip {
             return
         }
         phase = .out
+        flight.boxes = liveInk.boxMotions(of: sent)
         cards.sentPinsLand(request, at: now + flight.length * motion)
         SentPinsClock.shared.afterStep { [self] in leaveWindows() }
     }
@@ -252,6 +241,7 @@ final class SentPinsTrip {
         rate = min(rate + speed * 2 / Self.turn, 1)
         let before = time
         time += rate * speed
+        flight.stepBoxes(dt: passed)
         if before == 0, let since { Log.write("[live-ink] pins moved request=\(request) ms=\(Int((CACurrentMediaTime() - since) * 1000)) way=\(flight.isBehind(at: time) ? "round" : "straight")") }
         let past = (time - flight.length) * motion
         guard let rest = cards.sentPinsTip(request) else { return fade { [self] in land() } }
@@ -365,6 +355,7 @@ final class SentPinsTrip {
         sent = liveInk.putBack(sent, held: true, with: leftOut)
         guard !sent.isEmpty else { return fadeAway() }
         flight.pins = pinsNow
+        flight.boxes = []
         strays = zip(left, flight.pins).map { SentPinsFollower(CGPoint(x: $0.x - $1.square.minX, y: $0.y - $1.square.minY)) }
         copies?.drawAgain()
         isTakenBack = true

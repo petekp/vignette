@@ -3,6 +3,11 @@ import AppKit
 // MARK: Where the note starts
 
 extension LiveInk {
+    var noteAgent: AgentClient {
+        note?.target.responder
+            ?? DestinationChoice.noteTarget(in: nil, conversing: responders.conversing, responders: responders.offers).target.agent
+    }
+
     /// Starts the responder the note this pin goes to will be aimed at, so its first answer does not
     /// wait for a cold start. A note to a session starts no process. Called on every press; `prepare`
     /// starts the process only once. With no note open, it is the

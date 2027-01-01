@@ -14,6 +14,12 @@ struct LiveCommentHistory {
         var id: Mark.ID { pin.entry.id }
         var words: String { pin.entry.words }
         var hasWords: Bool { pin.entry.hasWords }
+        /// It where `other` is.
+        fileprivate func placed(as other: Comment) -> Comment {
+            var moved = self
+            (moved.pin.mark, moved.pin.window, moved.pin.origin) = (other.pin.mark, other.pin.window, other.pin.origin)
+            return moved
+        }
         fileprivate var said: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
@@ -21,6 +27,8 @@ struct LiveCommentHistory {
     struct Change {
         let id: Mark.ID
         let before: Comment?
+        /// For a move or a resize, where the box was, in points from its window's top left. Its words are left as they are.
+        var place: Pin.Place?
     }
 
     /// The comment the field is on.
@@ -54,6 +62,10 @@ struct LiveCommentHistory {
     /// The pins an ask took. Their steps are passed over, and count again once the pins are unsent again.
     private var sent: Set<Mark.ID> = []
     private var sitting: Sitting?
+    /// The unsent comments at the last look.
+    private var there: Set<Mark.ID> = []
+    /// Those of them whose box the person could move.
+    private var movable: Set<Mark.ID> = []
 
     var count: Int { count(inSight: { _, _ in true }) }
     var hasStep: Bool { hasStep(inSight: { _, _ in true }) }
@@ -81,13 +93,23 @@ struct LiveCommentHistory {
         return found
     }
 
+    /// Whether the step an Undo would take back is a move or a resize.
+    func endsInMove(inSight: Sight) -> Bool {
+        var isMove = false
+        walk(inSight: inSight) { index, ids in
+            isMove = steps[index].contains { ids.contains($0.id) && $0.place != nil }
+            return false
+        }
+        return isMove
+    }
+
     /// Visits the steps that count, newest first, until `visit` answers false, each with the comments it would change: those
     /// not sent and `inSight`. One comment's steps all count or none does, so they are taken back in order.
     private func walk(inSight: Sight, visit: (_ index: Int, _ ids: Set<Mark.ID>) -> Bool) {
         var counts: [Mark.ID: Bool] = [:]
         for index in steps.indices.reversed() {
             var ids: Set<Mark.ID> = []
-            for change in steps[index] where !sent.contains(change.id) {
+            for change in steps[index] where !sent.contains(change.id) && (change.place == nil || movable.contains(change.id)) {
                 let inSight = counts[change.id] ?? inSight(change.id, settled[change.id] == nil ? change.before?.pin : nil)
                 counts[change.id] = inSight
                 if inSight { ids.insert(change.id) }
@@ -97,9 +119,10 @@ struct LiveCommentHistory {
     }
 
     /// How the comments are now: the `unsent` pins and those `asked` about, with the field and its keys on `field`. `there`
-    /// are the unsent pins, those with no place on a screen included.
-    mutating func record(unsent: [Comment], there: Set<Mark.ID>, asked: [Comment], field: Mark.ID?) {
+    /// are the unsent pins, those with no place on a screen included, and `movable` the ones whose box can be moved.
+    mutating func record(unsent: [Comment], there: Set<Mark.ID>, movable: Set<Mark.ID> = [], asked: [Comment], field: Mark.ID?) {
         let taken = Set(asked.map(\.id))
+        (self.there, self.movable) = (there, movable)
         sent.subtract(there)
         let now = Dictionary((unsent + asked).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if let ended = sitting, ended.last.id != field || !there.contains(ended.last.id) {
@@ -107,7 +130,7 @@ struct LiveCommentHistory {
             let id = ended.last.id
             var last = now[id] ?? ended.last
             last.caret = ended.last.caret
-            if !last.hasWords { settle(ended.beforeDeleting) }
+            if !last.hasWords { settle(ended.beforeDeleting.placed(as: last)) }
             if last.hasWords || there.contains(id) || taken.contains(id) { settle(last) }
         }
         for comment in unsent {
@@ -124,6 +147,16 @@ struct LiveCommentHistory {
         let gone = settled.values.filter { !there.contains($0.id) && !sent.contains($0.id) }.sorted { $0.pin.entry.number < $1.pin.entry.number }
         add(gone.filter(\.hasWords).map { Change(id: $0.id, before: $0) })
         gone.forEach { settled[$0.id] = nil }
+    }
+
+    /// The person moved or resized the box of comment `id`, which was at `place`. What they wrote on it before is a step of its own.
+    mutating func moved(_ id: Mark.ID, from place: Pin.Place) {
+        if let writing = sitting, writing.last.id == id {
+            if !writing.last.hasWords { settle(writing.beforeDeleting.placed(as: writing.last)) }
+            settle(writing.last)
+            sitting = nil
+        }
+        add([Change(id: id, before: nil, place: place)])
     }
 
     /// The field left this comment: what changed since its last step is one step.
@@ -155,7 +188,7 @@ struct LiveCommentHistory {
         let changes = steps[index].filter { ids.contains($0.id) }
         steps[index].removeAll { ids.contains($0.id) }
         if steps[index].isEmpty { steps.remove(at: index) }
-        for change in changes { settled[change.id] = change.before }
+        for change in changes where change.place == nil { settled[change.id] = change.before }
         return changes
     }
 }

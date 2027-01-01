@@ -43,6 +43,9 @@ extension PinGel {
             var out: CGFloat = 0
             /// How far its rim waits for the light that goes round it (`LivePinLight`).
             var works: CGFloat = 0
+
+            /// The light of an area's outline that is `lit` up, 0 at rest to 1 selected.
+            static func outline(lit: CGFloat) -> Light { Light(glow: 1 + 0.15 * lit, full: lit) }
         }
 
         struct Drop: Equatable {
@@ -88,6 +91,25 @@ extension PinGel {
         static func outline(_ rect: CGRect, width: CGFloat, corner: CGFloat, tint: Tint, height: CGFloat) -> Shape {
             Shape(rect: rect, radius: max(corner, width / 2), rod: width, tint: tint, height: height)
         }
+
+        /// The square on an area's `corner`, and the white one in its middle, at `share` of their size.
+        static func handle(at corner: CGPoint, share: CGFloat, glow: CGFloat = 1, style: PinStyle, tint: Tint, lift: CGFloat) -> Shape {
+            let square = square(at: corner, side: style.gelHandle * share)
+            return Shape(rect: square, radius: square.width / 2, rounding: square.width * handleRounding(style), tint: tint, light: Light(glow: glow * share),
+                         height: PinHeight.handle(style.elevation) + lift)
+        }
+
+        static func handleCore(at corner: CGPoint, share: CGFloat, style: PinStyle) -> Shape {
+            let square = square(at: corner, side: style.gelHandleCore * share)
+            return Shape(rect: square, radius: square.width / 2, rounding: square.width * handleRounding(style), tint: Tint(color: style.gelHandleCoreColor, ground: 0),
+                         isPlain: true)
+        }
+
+        private static func square(at middle: CGPoint, side: CGFloat) -> CGRect {
+            CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side)
+        }
+
+        private static func handleRounding(_ style: PinStyle) -> CGFloat { min(max(style.gelHandleRounding, 0), 0.5) }
 
         var beneath: Shape {
             var under = self

@@ -115,6 +115,7 @@ extension LiveInk {
                 pin.origin = target.frame.origin
                 windows.pin(pin.mark, to: target)
             } else if let home = home(of: pin.mark, among: among) {
+                if pin.window != nil { boxes.stranded.insert(entry.id) }
                 pin.window = nil
                 add(pin.mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle)
             }

@@ -32,4 +32,32 @@ extension LiveMarksLayer {
             return StateReport.flipped(window.convertToScreen(host.convert(record.holder.convert(frame, to: hostLayer), to: nil)))
         }
     }
+
+    /// The marks go to a screen of another scale. Only pins draw at it; other marks keep the scale they were made at.
+    func setScale(_ scale: CGFloat) {
+        guard contentsScale != scale else { return }
+        contentsScale = scale
+        for record in drawn.values { record.pin?.setScale(scale) }
+    }
+
+    /// The marks came to rest over something else: each pin takes the edge that stands out there.
+    func readScreenBehindPins() {
+        for record in drawn.values { record.pin?.readScreen() }
+    }
+
+    /// Fades `layer` out over `removalFade` and takes it off.
+    static func fadeOut(_ layer: CALayer) {
+        let fade = removalFade
+        guard fade > 0, layer.opacity > 0 else { layer.removeFromSuperlayer(); return }
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { layer.removeFromSuperlayer() }
+        let out = CABasicAnimation(keyPath: "opacity")
+        out.fromValue = layer.presentation()?.opacity ?? layer.opacity
+        out.toValue = 0
+        out.duration = fade
+        out.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        layer.opacity = 0
+        layer.add(out, forKey: "fade")
+        CATransaction.commit()
+    }
 }

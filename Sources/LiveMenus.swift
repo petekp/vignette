@@ -97,6 +97,7 @@ enum LiveMenus {
     final class Own {
         /// The outermost first.
         private var open: [NSMenu] = []
+        var isOpen: Bool { !open.isEmpty }
         private var observers: [Any] = []
 
         init() {
