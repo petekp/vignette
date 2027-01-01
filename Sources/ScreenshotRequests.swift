@@ -38,7 +38,7 @@ final class ScreenshotRequests {
     private var publicationReady = false
     /// Cancellation takes effect in memory even when its record cannot yet be written.
     private var pendingCleanupWrites: Set<String> = []
-    private let clearedFolders: ClearedRequestFolders
+    let clearedFolders: ClearedRequestFolders
     private(set) var sendGrace = SendGrace()
     /// The requests not handed over yet whose session's turn a note will read (`send`'s `watchingTurn`).
     private var watchedTurns: Set<String> = []
@@ -262,6 +262,7 @@ final class ScreenshotRequests {
                 guard let record = requests[id], record.status == .prepared else { continue }
                 if let waited {
                     Log.write("[send] released request=\(id) after=\(Int(waited * 1000))ms")
+                    callbacks.handsOver()
                     callbacks.released(record)
                 }
                 submit(record, line: line)
@@ -343,6 +344,7 @@ final class ScreenshotRequests {
     /// and calls no callbacks: the cards are going too. A send with no answer by then stays
     /// uncertain, as a call that did not answer always is.
     func releaseHeld(waitingUpTo limit: TimeInterval = 2) {
+        callbacks.handsOver()
         let outcomes = SubmissionOutcomes()
         let group = DispatchGroup()
         var handedOver: [String] = []
@@ -665,10 +667,7 @@ final class ScreenshotRequests {
         defer { if watched { callbacks.queueChanged(record) } }
         if record.status != .cleared {
             record.clear(takenBack: takenBack)
-            if let ahead, ahead.clearing == record {
-                clearedFolders.forget(id)
-                try takeCleared(ahead, for: id)
-            } else { try write(record) }
+            if !takeCleared(ahead, as: record) { try write(record) }
             requests[id] = record
         }
         cleanup(id, later: ahead != nil)

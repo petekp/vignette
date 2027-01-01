@@ -7,17 +7,12 @@ extension AppDelegate {
         annotator.onPinsChanged = { [weak self] shot, before, after in self?.pinsChanged(on: shot, from: before, to: after) }
         annotator.liveComments = { [weak self] key, pin in self?.liveComments(on: key, pin: pin) ?? PinLiveComments() }
         commentDeliveries.changed = { [weak self] key in self?.annotator.commentDeliveriesChanged(key) }
-        noteCards.onPinsSent = { [weak self] pins, key, request, destination in
-            guard let self else { return }
-            commentDeliveries.sendCarried(pins, on: key, request: request, to: destination, isHeld: requests.grace(of: request) != nil)
-        }
+        commentDeliveries.follow(noteCards, storedIn: requests)
         // A request old enough to be removed counts as arrived.
         commentDeliveries.sendArrived = { [weak self] request in self?.requests.requests[request]?.arrived ?? true }
     }
 
-    /// The line of a send leaves next. What it carries is on disk first, or a crash could show a comment that went as not sent.
     func sendReleased(_ record: ScreenshotRequests.Record) {
-        commentDeliveries.finishSaves()
         sentPinsTrips?.release(record.id)
         guard let shot = noteCards.released(record.id) ?? sentShots[record.id] else { return }
         thumbnail.released(shot, request: record.id)

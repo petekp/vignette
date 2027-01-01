@@ -36,9 +36,16 @@ final class ScreenshotRequestsAheadTests: XCTestCase {
     }
 
     private func status(_ id: String) -> ScreenshotRequests.Record.Status? {
-        let file = ReplyProtocol.requestDirectory(root: root, requestID: id).appendingPathComponent(ScreenshotRequests.recordFileName)
-        let record: ScreenshotRequests.Record? = requests.decode(file)
+        let record: ScreenshotRequests.Record? = requests.decode(recordFile(id))
         return record?.status
+    }
+
+    private func recordFile(_ id: String) -> URL {
+        ReplyProtocol.requestDirectory(root: root, requestID: id).appendingPathComponent(ScreenshotRequests.recordFileName)
+    }
+
+    private func fileNumber(_ file: URL) throws -> Int {
+        try XCTUnwrap(FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber] as? Int)
     }
 
     private func send(_ id: String, from source: ScreenshotKey? = nil) throws -> ScreenshotRequests.Record {
@@ -92,6 +99,28 @@ final class ScreenshotRequestsAheadTests: XCTestCase {
         relaunched.load(clearingUnsent: false)
         XCTAssertEqual(relaunched.requests[open[0]]?.status, .cleared)
         XCTAssertEqual(relaunched.requests[open[0]]?.reachedClient, true)
+    }
+
+    func testTheRecordWrittenAheadIsTheOneThatClearsTheOldestRequest() throws {
+        let open = try fill(), id = ReplyProtocol.newID()
+        _ = requests.recordOutcome(.accepted(detail: "taken"), for: open[0])
+        _ = storeAhead([id])
+        let ahead = try fileNumber(root.appendingPathComponent("ahead/\(id).cleared.json"))
+        _ = try send(id)
+        XCTAssertEqual(status(open[0]), .cleared)
+        XCTAssertEqual(try fileNumber(recordFile(open[0])), ahead)
+    }
+
+    func testTheOldestRequestsFolderDeletedByAnotherAppHoldsUpNoSend() throws {
+        let open = try fill(), ids = [ReplyProtocol.newID(), ReplyProtocol.newID()]
+        for (index, id) in ids.enumerated() {
+            _ = storeAhead([id])
+            try FileManager.default.removeItem(at: recordFile(open[index]).deletingLastPathComponent())
+            _ = try send(id)
+            XCTAssertEqual(status(id), .prepared)
+            XCTAssertEqual(status(open[index]), .cleared)
+            XCTAssertEqual(requests.openRequests.count, ScreenshotRequests.maxLiveRequests)
+        }
     }
 
     func testARequestWhoseScreenshotWasRenamedSinceItWasWrittenNamesTheNewFile() throws {

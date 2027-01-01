@@ -54,9 +54,17 @@ extension ScreenshotRequests {
     /// Makes the folder `storeAhead` wrote the folder of `request`.
     func takeAhead(_ request: String, into directory: URL) throws { try move(aheadDirectory(request), to: directory) }
 
-    /// Puts the cleared record `storeAhead` wrote in place of the record of `request`.
-    func takeCleared(_ ahead: Ahead, for request: String) throws {
-        try move(clearedFile(ahead.record.id), to: ReplyProtocol.requestDirectory(root: root, requestID: request).appendingPathComponent(Self.recordFileName))
+    /// Puts the cleared record `storeAhead` wrote in place of the one on disk, when it says what `record` does. False when `record` is
+    /// still to be written, as when something else deleted its folder.
+    func takeCleared(_ ahead: Ahead?, as record: Record) -> Bool {
+        guard let ahead, ahead.clearing == record else { return false }
+        let place = ReplyProtocol.requestDirectory(root: root, requestID: record.id).appendingPathComponent(Self.recordFileName)
+        clearedFolders.forget(record.id)
+        do { try move(clearedFile(ahead.record.id), to: place) } catch {
+            Log.write("[requests] the cleared record of \(record.id) is written again: \(error.localizedDescription)")
+            return false
+        }
+        return true
     }
 
     /// Takes away a cleared record that was not used: another request made room, or none had to.

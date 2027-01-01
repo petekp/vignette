@@ -17,8 +17,6 @@ extension AppDelegate {
         folderWrites.finishMoves(by: .now() + 0.5)
         // Before the sends are handed over, which then takes these with it.
         noteCards.storeForQuit(waitingUpTo: 0.5)
-        // The lines leave next, and what they carry is on disk first.
-        commentDeliveries.finishSaves()
         // Sends first: a held comment may edit or delete one that a Send still waiting carries.
         let forComments = commentDeliveries.holds.isEmpty ? 0 : 0.5
         requests.releaseHeld(waitingUpTo: min(1.5, left() - forComments))

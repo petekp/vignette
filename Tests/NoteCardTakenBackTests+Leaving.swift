@@ -1,6 +1,21 @@
 import AppKit
 import XCTest
 
+final class StoreReader: AgentConnection, @unchecked Sendable {
+    let client = AgentClient.claude
+    let store: URL
+    private let lock = NSLock()
+    private var found: [String] = []
+    init(store: URL) { self.store = store }
+    var storeAtEachLine: [String] { lock.withLock { found } }
+    func destinations() -> [AgentDestination] { [] }
+    func submit(_ line: String, to destination: AgentDestination) -> SubmissionOutcome {
+        let text = (try? String(contentsOf: store, encoding: .utf8)) ?? ""
+        lock.withLock { found.append(text) }
+        return .accepted(detail: "")
+    }
+}
+
 extension NoteCardTakenBackTests {
     private func image(_ width: Int, _ height: Int) throws -> CGImage {
         try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -138,6 +153,26 @@ extension NoteCardTakenBackTests {
         XCTAssertNil(requests.grace(of: request))
         for _ in 0..<10 { letTheMainRunLoopWait() }
         XCTAssertEqual(requests.requests.count, 1)
+    }
+
+    func testALineLeavesOnlyOnceTheRecordOfItsCommentsIsOnDiskAfterItsWaitAndAtAQuit() throws {
+        turnLiveInkOn()
+        let deliveries = CommentDeliveries(store: client.store, connections: [:])
+        deliveries.follow(noteCards, storedIn: requests)
+        for (index, quits) in [false, true].enumerated() {
+            let request = ReplyProtocol.newID()
+            deliveries.saves.suspend()
+            deliveries.saves.async { Thread.sleep(forTimeInterval: 0.3) }
+            noteCards.send(try note(ask: index + 1, [pin]), as: request, to: session, titled: "A session", message: "", isSafe: {}, done: { _ in })
+            waitUntil { requests.grace(of: request) != nil }
+            deliveries.saves.resume()
+            if quits { requests.releaseHeld(waitingUpTo: 5) } else {
+                clock += 3600
+                timers.last?()
+            }
+            waitUntil { client.storeAtEachLine.count == index + 1 }
+            XCTAssertTrue(client.storeAtEachLine.last?.contains(request) == true, quits ? "at a quit" : "after its wait")
+        }
     }
 
     private func sendUntilItsFilesAreWrittenAhead(_ request: String) throws {
