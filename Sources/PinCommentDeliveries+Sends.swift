@@ -3,14 +3,23 @@ import Foundation
 // MARK: The comments a Send or Reply carries
 
 extension CommentDeliveries {
+    /// Records the comments each of `noteCards` carries. The record of a line that waits is saved off the main thread, and is on disk
+    /// before that line leaves, or a crash could show a comment that went as not sent.
+    func follow(_ noteCards: LiveNoteCards, storedIn requests: ScreenshotRequests) {
+        noteCards.onPinsSent = { [weak self, unowned requests] pins, key, request, destination in
+            self?.sendCarried(pins, on: key, request: request, to: destination, isHeld: requests.grace(of: request) != nil)
+        }
+        requests.callbacks.handsOver = { [weak self] in self?.finishSaves() }
+    }
+
     /// Send or Reply took `pins` on `file`, so none of their comments says "Not sent" any more, and those
-    /// waiting for the same session go in its line alone.
-    func sendCarried(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {
+    /// waiting for the same session go in its line alone. `isHeld`: the line has not left, and does not before `finishSaves`.
+    func sendCarried(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination, isHeld: Bool = false) {
         let refused = refusals.count
         for comment in pins.flatMap(\.comments) { refusals[comment.id] = nil }
         let joined = joinSend(pins, on: file, request: request, to: destination.address)
         if joined || refusals.count < refused { changed(file) }
-        remember(pins, on: file, request: request, to: destination)
+        remember(pins, on: file, request: request, to: destination, savesLater: isHeld)
     }
 
     /// Moves the comments of `pins` that wait for `session` into a delivery with the id of Send's

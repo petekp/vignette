@@ -82,6 +82,15 @@
   comments go back to their windows then, as with Don't send (`docs/live-ink-sent-pins.md`).
   So does a file leaving the watch folder another way (`ScreenshotRequests.fileRemoved`). A rename inside the folder
   carries its waiting sends to the new name, so Don't send on the renamed card still stops them.
+- A live ink note's request is stored while its pins fly, so its files are written off the main thread first and `send` only moves them in
+  (`ScreenshotRequests.storeAhead`). One write is usually under half a millisecond and now and then longer than a frame, so a new write goes there too.
+  Until `send`, nothing outside `requests/ahead` has changed: at the 50-request limit the cleared record of the oldest request waits there, and it
+  is used only when that request is still the oldest and has not changed since. Otherwise the record is written again, also when
+  something else deleted that request's folder.
+  Requests are written one after another, in the order they were sent.
+- What a send carries is recorded in `comment-deliveries.json` (`docs/rules/live-comments.md`). While its line waits, that is saved off the main
+  thread (`CommentDeliveries.save(later:)`). That line leaves only once it is on disk (`finishSaves`, which `Callbacks.handsOver` runs after the wait and at a quit), or a crash
+  could show a comment that went as not sent. With no wait the line has left by then, and it is saved at once.
 - A send reports on the card it was sent from. Once the request is stored the card
   carries a `SendNotice` (`ThumbnailController.showSending`). A failure before the request is stored leaves the drawing in
   the editor, so it shows there: the button reads "Not sent" and a popover on it gives the reason,

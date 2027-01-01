@@ -71,14 +71,14 @@ extension CommentDeliveries {
 
     /// Keeps the words the line of Send's `request` carried in `pins`. Whether that line
     /// reached the session is Send's to track, so the record says `uncertain`.
-    func remember(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination) {
+    func remember(_ pins: [Pin], on file: ScreenshotKey, request: String, to destination: AgentDestination, savesLater: Bool) {
         let comments = pins.flatMap(\.comments)
         guard !comments.isEmpty else { return }
         sends.append(Delivery(id: request, file: file.path, client: destination.address.client, session: destination.address.id,
                               sessionName: destination.name, comments: comments.map(\.id),
                               words: Dictionary(comments.map { ($0.id, Optional($0.text)) }, uniquingKeysWith: { _, last in last }),
                               pins: pins.map(\.id), at: Date(), status: .uncertain, request: request))
-        save()
+        save(later: savesLater)
     }
 
     /// Each comment's deliveries on `file`, oldest first, as the `comments` command writes them.

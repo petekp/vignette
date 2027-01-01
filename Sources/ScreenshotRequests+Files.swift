@@ -12,7 +12,7 @@ extension ScreenshotRequests {
             .appendingPathComponent("payloads").appendingPathComponent(reply.id + ".png")
     }
 
-    func encode<T: Encodable>(_ value: T, to url: URL) throws {
+    nonisolated func encode<T: Encodable>(_ value: T, to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601

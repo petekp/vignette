@@ -784,11 +784,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
                 }
             },
             replyCancelled: { [weak self] in self?.noteCards.replyCancelled($0.id) },
-            released: { [weak self] record in
-                self?.sentPinsTrips?.release(record.id)
-                guard let self, let shot = noteCards.released(record.id) ?? sentShots[record.id] else { return }
-                thumbnail.released(shot, request: record.id)
-            },
+            released: { [weak self] in self?.sendReleased($0) },
             cancelled: { [weak self] record in
                 guard let self else { return }
                 commentDeliveries.sendTakenBack(record.id)

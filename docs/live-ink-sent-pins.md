@@ -35,10 +35,13 @@ session is done. `docs/state-machines/live-ink-sent-pins.md` maps the states.
   request is stored while they fly. A picture can leave out a pin, as one on another window, whose words are then only in the
   message: that comment leaves once its request is stored (`NoteCard.holdsEveryWord`). When it cannot be, the card goes and the pins fly back with their words
   (`LiveNoteCards.refuse`). Esc in that time takes the comment back (`docs/live-ink-esc.md`).
-- Nothing slow runs on the main thread once the pins may leave. The request's picture is written on a background queue
-  (`ScreenshotRequests.storeAhead`) in a folder of its own, `requests/ahead`, and moved to the request's as that is stored. A request
-  that is not stored has it removed (`discardAhead`). One left by a launch that ended goes at the next (`clearAhead`). It is never
-  the only copy: when the card's drawing could not be written, the request is stored without it. The card's sending notice is built once, out of sight, when live ink turns on (`SendOverlay.warmUp`), since
+- Nothing slow runs on the main thread once the pins may leave. The request's files are written on a background queue
+  (`ScreenshotRequests.storeAhead`) in a folder of its own, `requests/ahead`, which becomes the request's folder in one rename as that is
+  stored. `docs/rules/send.md` has the rules. A request
+  that is not stored has them removed (`discardAhead`). Those left by a launch that ended go at the next (`clearAhead`). They are never
+  the only copy: when the card's drawing could not be written, the request is stored without them.
+- When the writing is slow, the pins land first and wait on the card, which shows no sending notice yet. The grace starts once the request is
+  stored, and until then Esc takes the comment back. The card's sending notice is built once, out of sight, when live ink turns on (`SendOverlay.warmUp`), since
   the first one takes about four refreshes.
 - A quit while a note is on its way stores its request first (`LiveNoteCards.storeForQuit`), so the line goes with the other
   sends in their wait. When that fails, the card's file stays in the watch folder with its comments, and the log says it was not sent.

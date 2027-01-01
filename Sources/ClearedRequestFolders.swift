@@ -9,6 +9,8 @@ final class ClearedRequestFolders: Sendable {
     let root: URL
     /// `root`'s path, so a request folder's stamp is read without building its URL.
     private let rootPath: String
+    /// Where `remove` puts folders until they are deleted. Its name is no request's id, so no launch loads one.
+    private var removedPath: String { rootPath + "/removed" }
     private let facts = OSAllocatedUnfairLock(initialState: Facts())
     private let queue = DispatchQueue(label: "vignette.cleared-requests", qos: .utility)
 
@@ -84,6 +86,24 @@ final class ClearedRequestFolders: Sendable {
         let settled = allAbsent && before.map { now.timeIntervalSince($0.date) > 2 } == true
         facts.withLock { $0.payloadsGone[id] = settled ? before : nil }
     }
+
+    /// Takes the request's folder out of the requests in one step, and deletes it off the main thread. False when it could not be
+    /// taken out, and then it is whole.
+    func remove(_ id: String) -> Bool {
+        let removed = removedPath + "/" + id
+        try? FileManager.default.createDirectory(atPath: removedPath, withIntermediateDirectories: true)
+        guard rename(rootPath + "/" + id, removed) == 0 else { return false }
+        forget(id)
+        queue.async {
+            do { try FileManager.default.removeItem(atPath: removed) }
+            catch where (error as NSError).code == NSFileNoSuchFileError {}
+            catch { Log.write("[requests] error cleanup \(id): \(error.localizedDescription)") }
+        }
+        return true
+    }
+
+    /// Deletes what a launch that ended had taken out and not deleted yet.
+    func finishRemoving() { queue.async { try? FileManager.default.removeItem(atPath: self.removedPath) } }
 
     private static func isMissing(_ path: String) -> Bool {
         var info = stat()
