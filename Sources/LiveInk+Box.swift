@@ -167,8 +167,8 @@ extension LiveInk {
             if note.search.open != nil { note.search.leavePickingNamed() }
             note.endComposing()
             note.takeKeys()
-        } else {
-            openField(on: id)
+        } else if !openField(on: id) {
+            return
         }
         selectBox(clicks == 2 && wasSelected ? nil : id)
         self.point(at: (id, part))

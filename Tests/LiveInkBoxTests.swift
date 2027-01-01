@@ -337,6 +337,20 @@ final class LiveInkBoxTests: LiveInkListeningCase {
         XCTAssertEqual(asked, 2)
     }
 
+    func testAPressOpensACommentThatTheLastLookTookForCovered() throws {
+        _ = try write("make it blue", onWindow: page)
+        liveInk.closeField()
+        let draft = a
+        liveInk.windows.drafts = { [draft] }
+        showPage(under: [list(8, CGRect(x: 0, y: 0, width: 600, height: 500))])
+        liveInk.windows.lookForCovered()
+        XCTAssertEqual(liveInk.waitingPins, [a])
+        press()
+        XCTAssertEqual(liveInk.pins.open, a)
+        XCTAssertEqual(liveInk.boxes.selected, a)
+        XCTAssertEqual(liveInk.note?.content.field.stringValue, "make it blue")
+    }
+
     func testAPressOnACommentThatJustWentOutOfSightOpensNoField() throws {
         _ = try write("make it blue")
         liveInk.closeField()
@@ -344,6 +358,8 @@ final class LiveInkBoxTests: LiveInkListeningCase {
         press()
         XCTAssertNil(liveInk.note)
         XCTAssertNil(liveInk.pins.open)
+        XCTAssertNil(liveInk.boxes.selected)
+        XCTAssertNil(liveInk.boxes.drag)
         XCTAssertEqual(words, ["make it blue"])
 
         liveInk.windows.windows[7]?.onScreen = true

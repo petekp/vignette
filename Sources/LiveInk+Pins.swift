@@ -249,16 +249,21 @@ extension LiveInk {
     /// The unsent pins Esc takes once the field is closed: those in sight without words.
     var pinsEscTakes: Set<Mark.ID> { Set(pins.takenByEsc(waiting: waitingPins).map(\.id)) }
 
-    /// The field goes to an unsent pin in sight, with its words and the keys.
-    func openField(on id: Mark.ID) {
-        guard !waitingPins.contains(id) else {
-            return Log.write("[live-ink] no field on pin \(pins.entry(id)?.number ?? 0): it is out of sight")
+    /// The field goes to an unsent pin the person pressed on, with its words and the keys. A press that landed on the pin
+    /// shows that they see it, whatever `LiveWindows.covered` says, so only one that is not on the screen is refused.
+    /// Answers whether the field went there.
+    @discardableResult
+    func openField(on id: Mark.ID) -> Bool {
+        guard marksInSight.contains(id) else {
+            Log.write("[live-ink] no field on pin \(pins.entry(id)?.number ?? 0): it is not on the screen")
+            return false
         }
         keepWords()
         pins.open(id)
         holdUsesNote = true
         moveFieldToPin(past: windowsToAwait())
         listenForNextPin()
+        return true
     }
 
     /// Keeps the field's words on its pin.
