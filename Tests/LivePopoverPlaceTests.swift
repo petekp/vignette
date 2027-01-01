@@ -78,6 +78,30 @@ final class LivePopoverPlaceTests: XCTestCase {
     }
 
     @MainActor
+    func testACommentOpenedAgainWhileItsPopoverClosesTurnsThatOneRound() throws {
+        let window = NSPanel(contentRect: CGRect(x: 300, y: 300, width: 300, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.orderFrontRegardless()
+        defer { window.close() }
+        let host = try XCTUnwrap(window.contentView), at = CGRect(x: 140, y: 90, width: 20, height: 20)
+        func comment(on pin: Mark.ID, at rect: CGRect) -> LiveNotePopover {
+            let place = PopoverPlace(anchor: pin, at: rect, edge: .right, body: .zero, foot: .zero), note = LiveNotePopover(at: place)
+            note.hang(from: host, at: rect, place: place, takingKeys: false)
+            note.reveal()
+            return note
+        }
+        let pin = UUID(), first = comment(on: pin, at: at)
+        first.dismiss()
+        let again = comment(on: pin, at: at)
+        XCTAssertTrue(again.hanging === first.hanging)
+        XCTAssertTrue(again.isShown)
+        again.dismiss()
+        let other = comment(on: UUID(), at: at.offsetBy(dx: 0, dy: 60))
+        XCTAssertFalse(other.hanging === again.hanging)
+        other.close()
+    }
+
+    @MainActor
     func testAPopoverUnderItsAppsSheetStaysOutOfSightUntilTheSheetHasBeenGoneAWhile() {
         let window = NSPanel(contentRect: CGRect(x: 300, y: 300, width: 300, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -89,6 +113,7 @@ final class LivePopoverPlaceTests: XCTestCase {
         defer { popover.close(animated: false); window.close() }
         let at = CGRect(x: 140, y: 90, width: 20, height: 20)
         popover.hang(from: window.contentView ?? NSView(), at: at, place: PopoverPlace(at: at, edge: .right, body: .zero, foot: .zero), animated: false)
+        popover.panel.pointer = { [panel = popover.panel] in panel.bodyOnScreen.map { CGPoint(x: $0.midX, y: $0.midY) } ?? .zero }
         let sheet = HangingPopover.Over(frames: [CGRect(x: -5000, y: -5000, width: 10_000, height: 10_000)])
 
         popover.hide(under: sheet, inUse: true, now: 10)

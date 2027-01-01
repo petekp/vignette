@@ -70,8 +70,8 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
   `docs/live-ink-sessions.md`; `SessionMenu*.swift`, `SessionControlFace.swift`, `*AtSearch*.swift`, `InboxSummaries.swift`, `LinkReport.swift` or
   the target, `docs/rules/session-menu.md`, and `session-search.md` for the `@`. Read `docs/rules/send.md` for what Send does.
 - Before changing `GlassShade.swift`, or putting words on glass, read `docs/rules/glass.md`.
-- Before changing how a comment's popover is drawn, opens or closes (`PopoverMotion.swift`, `PopoverOutline.swift`, `PopoverPanel.swift`, `PopoverEdge.swift`,
-  `PinPopoverPanel.swift`, `PinPopoverWindow.swift`, `HangingPanel.swift`, `HangingPopover.swift`), read `docs/rules/comment-popovers.md`.
+- Before changing how a comment's popover is drawn, opens or closes (`PopoverMotion.swift`, `PopoverOutline.swift`, `PopoverPanel.swift`, `PopoverPressCatcher.swift`, `PopoverEdge.swift`, `PopoverEdgeFade.swift`,
+  `PinPopoverPanel.swift`, `PinPopoverWindow.swift`, `HangingPanel.swift`, `HangingPopover*.swift`), read `docs/rules/comment-popovers.md`.
 - Before changing the line above a picture that was sent, or when its words leave the message field (`SentMessage.swift`,
   `SentLineView.swift`, `SentMenu.swift`, `SentWordsCard.swift`, `PressArea.swift`, `AnnotationController+Sent.swift`), read `docs/rules/sent-line.md`.
 - Before changing `Zoom.swift` or `AnnotatorZoom*.swift`, read `docs/rules/zoom.md`.
@@ -116,7 +116,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before changing live ink's other files (`CopyCrossing.swift`, `Ink*`, `SetupInk*.swift`, `Note*.swift`,
   `*Driver.swift`, `Responder*.swift`, `SentPins*.swift`, `JSONLinesProcess.swift`, `CodexIsolation.swift`,
   `CodexRollout.swift`, `CodexSignIn.swift`, `Microphone*.swift`, `*Transcriber.swift`,
-  `HangingPopover.swift`, `PopoverPlace.swift`,
+  `HangingPopover*.swift`, `PopoverPlace.swift`,
   `ScreenRecording.swift`, `ScreenSpots.swift`, `ScreenLink.swift`, `ResultCard.swift`,
   `SpokenTurns.swift`, `VoiceCaret.swift`, `AppDelegate+LiveInkOffer.swift`), read `docs/live-ink.md`.
 

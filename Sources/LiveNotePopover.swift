@@ -103,7 +103,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         choice = TargetChoice(starting: target, facts: facts)
         if let offers { (responders, conversing) = offers }
         if let listed { _ = choice.take(listed) }
-        (hanging, content) = NoteAhead.take()
+        (hanging, content) = NoteAhead.take(at: place)
         super.init()
         content.field.delegate = self
         search.host = self
@@ -124,7 +124,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     func hang(from host: NSView, at rect: CGRect, place: PopoverPlace, takingKeys: Bool = true) {
         guard !closing else { return }
         self.place = place
-        guard hanging.hang(from: host, at: rect, place: place, animated: revealed) == .shown else { return }
+        let hung = hanging.hang(from: host, at: rect, place: place, animated: revealed), isTakenBack = hung == .moved && !opened
+        guard hung == .shown || isTakenBack else { return }
         if !takingKeys, NSApp.keyWindow !== content.window { hanging.coversLightGlass = true }
         // Shown again after it went with its ink's window, it waits for a click or the chord.
         watchWindow(takingKeys: takingKeys && !opened && !standsAside)
@@ -208,11 +209,11 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         resolve()
     }
 
-    /// Closes without a word to the callbacks, giving the keys back when it has them.
+    /// Closes without a word to the callbacks. A comment opened where it hangs before it has gone takes its popover (`NoteAhead`).
     func dismiss() {
         guard !closing else { return }
         close()
-        letGoOfKeys()
+        NoteAhead.left(hanging)
     }
 
     // MARK: Placing
@@ -304,7 +305,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         }
     }
 
-    /// Shrinks back into its pin, with nothing to take its place, after `delay`. A handover still waiting for the note
+    /// Gives the keys back when it has them, and shrinks back into its pin, with nothing to take its place, after `delay`. A handover still waiting for the note
     /// to settle is called off. `gone` runs once it is off the screen.
     func close(after delay: CFTimeInterval = 0, pace: Double = 1, then gone: (() -> Void)? = nil) {
         guard !closing || handingOver else {
@@ -316,6 +317,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         handingOver = false
         dropVoice()
         stopWatching()
+        hanging.stop()
+        letGoOfKeys()
         hanging.close(after: delay, pace: pace, then: gone)
     }
 
@@ -345,7 +348,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
 
     /// macOS swaps the glass for a darker one in one frame as the keys go.
     private func fadeGlass() {
-        guard revealed else { return }
+        guard revealed, !closing else { return }
         hanging.fadeLook(after: settleDelay, over: (sent ? Self.settleDuration : Self.focusFade) * Settings.shared.motionScale)
     }
 

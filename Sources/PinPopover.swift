@@ -157,6 +157,7 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         closing = false
         (takesKeys, reopened) = (composer.takesKeys, composer.reopened)
         update(pin, composer: composer, live: live)
+        window.panel.forgetUndo()
         if takesKeys { takeKeys() }
         return true
     }

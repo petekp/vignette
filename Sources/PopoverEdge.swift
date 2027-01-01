@@ -34,19 +34,14 @@ final class PopoverCut: CAShapeLayer {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// With a soft edge the content fades out inside `outline` over that many points: the mask is then only a blurred shadow,
-    /// drawn in from the outline by half of them.
-    func cut(to outline: CGPath, softEdge: CGFloat) {
-        let box = outline.boundingBoxOfPath, isSoft = softEdge > 0.3 && box.width > softEdge && box.height > softEdge
-        fillColor = isSoft ? nil : .black
-        shadowOpacity = isSoft ? 1 : 0
+    /// With a `fade` the mask is only a blurred shadow.
+    func cut(to outline: CGPath, fade: PopoverEdgeFade?) {
+        fillColor = fade == nil ? .black : nil
+        shadowOpacity = fade == nil ? 0 : 1
         path = outline
-        guard isSoft else { return }
-        var drawnIn = CGAffineTransform(translationX: box.midX, y: box.midY)
-            .scaledBy(x: 1 - softEdge / box.width, y: 1 - softEdge / box.height)
-            .translatedBy(x: -box.midX, y: -box.midY)
-        shadowPath = outline.copy(using: &drawnIn)
-        shadowRadius = softEdge / 4
+        guard let fade else { return }
+        shadowPath = fade.middle
+        shadowRadius = fade.depth / 4
     }
 }
 

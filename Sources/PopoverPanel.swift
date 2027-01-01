@@ -21,21 +21,24 @@ class PopoverPanel: NSPanel {
     var hasRoomOnEverySide: Bool { false }
     /// The glass is still cut to an earlier step, of a popover that could not be seen in this one.
     private var isCutLate = false
-    /// The points of the outline the glass and the content are cut to, and that outline's soft edge.
-    private var cut: (points: [CGPoint], softEdge: CGFloat) = ([], 0)
+    /// The points of the outline the glass and the content are cut to.
+    private var cutPoints: [CGPoint] = []
     /// The outline goes on closing in on its place long after a person sees it move, and each cut is most of a step's work. A
     /// tenth of a pixel on a 2x display.
     private static let leastCut: CGFloat = 0.05
     /// Lets every press through, as while it is out of sight. All outside its outline always does.
     var passesPresses = false {
         didSet {
-            ignoresMouseEvents = passesPresses
+            if passesPresses { ignoresMouseEvents = true }
             passMouseOnClearPart()
+            placeCatcher()
         }
     }
     /// Where the pointer is on the screen.
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }
     private var pointerWatch: [Any] = []
+    private var catcher: PopoverPressCatcher?
+    private var catcherWait: Timer?
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -46,6 +49,7 @@ class PopoverPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovable = false
+        ignoresMouseEvents = true
         autorecalculatesKeyViewLoop = true
         body.wantsLayer = true
         body.layer?.mask = shownPart
@@ -77,6 +81,8 @@ class PopoverPanel: NSPanel {
         var content: CGRect
         /// The arrow's tip on the screen, y up.
         var tip: CGPoint
+        /// How far inside the body all that is in it stays.
+        var margin = NoteLayout.inset
 
         private static let around = PopoverOutline.reach + PopoverShadow.room
         /// The content, and all it takes to draw it, y down from the arrow's tip.
@@ -129,7 +135,10 @@ class PopoverPanel: NSPanel {
         let isFirst = drawn == nil, isRecut = isReshaped || isCutLate || room != self.room
         self.room = room
         drawn = next
-        defer { passMouseOnClearPart() }
+        defer {
+            passMouseOnClearPart()
+            placeCatcher()
+        }
         // Moved before its views change: a move lays them out as they are.
         if self.frame.size == frame.size, self.frame.origin != frame.origin { setFrameOrigin(frame.origin) }
         guard isRecut else { return }
@@ -137,9 +146,9 @@ class PopoverPanel: NSPanel {
         let path = next.outline.path(next.shares, thickness: next.thickness)
         var intoPanel = CGAffineTransform(translationX: outlined.minX - room.minX, y: outlined.minY - room.minY)
         var intoContent = intoPanel.concatenating(CGAffineTransform(translationX: -content.minX, y: -content.minY))
-        let inPanel = path.copy(using: &intoPanel) ?? path, points = inPanel.points, softEdge = next.shares.softEdge
-        let isSameShape = points.count == cut.points.count && zip(points, cut.points).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) <= Self.leastCut }
-        let needsCut = isCutLate || !isSameShape || abs(softEdge - cut.softEdge) > Self.leastCut || body.frame != content || self.frame.size != frame.size
+        let inPanel = path.copy(using: &intoPanel) ?? path, points = inPanel.points
+        let isSameShape = points.count == cutPoints.count && zip(points, cutPoints).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) <= Self.leastCut }
+        let needsCut = isCutLate || !isSameShape || body.frame != content || self.frame.size != frame.size
         if body.frame != content {
             body.frame = content
             held?.frame = body.bounds
@@ -150,9 +159,10 @@ class PopoverPanel: NSPanel {
         if !isCutLate {
             glass.light.fresh = min(max(1 - next.shares.follow, 0), 1)
             if needsCut {
-                cut = (points, softEdge)
+                cutPoints = points
                 glass.cut(to: inPanel, from: CGPoint(x: -room.minX, y: -room.minY), in: frame.size)
-                shownPart.cut(to: path.copy(using: &intoContent) ?? path, softEdge: softEdge)
+                let fade = PopoverEdgeFade(path, of: next.outline, margin: next.margin)?.moved(by: intoContent)
+                shownPart.cut(to: path.copy(using: &intoContent) ?? path, fade: fade)
             }
         }
         // Laid out and drawn once, with the rest of the refresh.
@@ -162,8 +172,8 @@ class PopoverPanel: NSPanel {
 
     // MARK: Its clear part
 
-    /// While it is shown, a press or a scroll on its clear part goes to what is under it, on every macOS: the panel
-    /// ignores the mouse while the pointer is there. macOS alone may give a window what falls on its clear pixels.
+    /// While it is shown, a press, a scroll or a drop on its clear part goes to what is under it, on every macOS: the panel
+    /// takes the mouse only while the pointer is on its outline. macOS alone may give a window what falls on its clear pixels.
     func watchPointer() {
         guard pointerWatch.isEmpty else { return }
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseUp, .rightMouseUp, .otherMouseUp]
@@ -172,11 +182,31 @@ class PopoverPanel: NSPanel {
         pointerWatch.append(GlobalEvents.shared.add(matching: events) { _ in heard() })
         if let local = NSEvent.addLocalMonitorForEvents(matching: events, handler: { heard(); return $0 }) { pointerWatch.append(local) }
         passMouseOnClearPart()
+        placeCatcher()
     }
 
     func stopWatchingPointer() {
         pointerWatch.forEach(GlobalEvents.shared.remove)
         pointerWatch = []
+        catcherWait?.invalidate()
+        catcher?.leave()
+        catcher = nil
+    }
+
+    /// The press catcher stands behind a popover that is still, and takes its new place once it is still again.
+    private func placeCatcher() {
+        catcherWait?.invalidate()
+        let isStill = drawn?.shares == .whole && !passesPresses && !pointerWatch.isEmpty
+        if let catcher, catcher.ignoresMouseEvents == isStill { catcher.ignoresMouseEvents = !isStill }
+        guard isStill else { return }
+        catcherWait = .scheduledTimer(withTimeInterval: 0.2, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isVisible else { return }
+                let catcher = self.catcher ?? PopoverPressCatcher()
+                self.catcher = catcher
+                catcher.stand(behind: self)
+            }
+        }
     }
 
     /// A view that follows a drag itself keeps its mouse-up from the monitors.
@@ -188,11 +218,17 @@ class PopoverPanel: NSPanel {
     override func mouseEntered(with event: NSEvent) { passMouseOnClearPart() }
     override func mouseMoved(with event: NSEvent) { passMouseOnClearPart() }
 
+    /// Its field has other words now: Undo does not bring the old ones back.
+    func forgetUndo() {
+        (firstResponder as? NSTextView)?.breakUndoCoalescing()
+        undoManager?.removeAllActions()
+    }
+
     private func passMouseOnClearPart() {
         // A drag goes on where it began.
         guard !pointerWatch.isEmpty, NSEvent.pressedMouseButtons == 0, let drawn else { return }
-        let point = pointer(), isOnClearPart = frame.contains(point) && !drawn.covers(point)
-        let ignores = passesPresses || isOnClearPart
+        let point = pointer(), isOnPopover = frame.contains(point) && drawn.covers(point)
+        let ignores = passesPresses || !isOnPopover
         if ignoresMouseEvents != ignores { ignoresMouseEvents = ignores }
     }
 }

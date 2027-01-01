@@ -10,6 +10,8 @@ enum NoteAhead {
     private static let refill: TimeInterval = 1
     private static var refilling: Timer?
     private static weak var taken: HangingPopover?
+    /// The popover of the comment that closed last, while it shrinks back into its marker.
+    private static weak var leaving: HangingPopover?
     private static var showing: Timer?
     /// The soonest into a hold that the field is shown, so a chord on its way to a shortcut, or to a quick press, makes no window.
     static let earliest: TimeInterval = 0.15
@@ -43,12 +45,23 @@ enum NoteAhead {
         }
     }
 
-    /// The field made ahead, or a new one. The next follows once this one has opened and is not sliding, and no key was typed
-    /// in it for `refill`.
-    static func take() -> Field {
+    static func left(_ hanging: HangingPopover) { leaving = hanging }
+
+    /// The field that is still closing at `place`, which turns round there, since a new one would grow beside it.
+    private static func takenBack(at place: PopoverPlace) -> Field? {
+        guard let hanging = leaving, let content = hanging.content as? NoteContent, hanging.isClosing(at: place) else { return nil }
+        leaving = nil
+        hanging.goOn()
+        content.showsListening(false, duration: 0)
+        return (hanging, content)
+    }
+
+    /// The field for a comment at `place`: one still closing there, the one made ahead, or a new one. The next follows once this
+    /// one has opened and is not sliding, and no key was typed in it for `refill`.
+    static func take(at place: PopoverPlace) -> Field {
         defer { refillLater() }
-        let field = ready ?? make()
-        ready = nil
+        let back = takenBack(at: place), field = back ?? ready ?? make()
+        if back == nil { ready = nil }
         taken = field.hanging
         field.hanging.panel.takesKeys = true
         return field

@@ -119,7 +119,7 @@ final class PinPopoverTests: XCTestCase {
             for y in stride(from: bodyTop + 1, to: frame.maxY, by: 9) { XCTAssertTrue(passes(at: CGPoint(x: x, y: y)), "over it at \(x), \(y)") }
             for y in stride(from: body.minY + 1, to: bodyTop, by: 9) { XCTAssertFalse(passes(at: CGPoint(x: x, y: y)), "on it at \(x), \(y)") }
         }
-        XCTAssertFalse(passes(at: CGPoint(x: frame.midX, y: frame.maxY + 10)), "past the panel")
+        XCTAssertTrue(passes(at: CGPoint(x: frame.midX, y: frame.maxY + 10)), "past the panel")
 
         pointer = CGPoint(x: frame.midX, y: bodyTop + 10)
         let press = try XCTUnwrap(NSEvent.mouseEvent(with: .otherMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,

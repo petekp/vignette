@@ -339,7 +339,8 @@ final class PinPopoverWindow {
         func next() -> PopoverPanel.Drawn {
             // Its rows end where the body does, so what does not fit is cut away at the top.
             PopoverPanel.Drawn(outline: outline, shares: shares, thickness: Settings.shared.data.ui.popoverThickness,
-                               content: CGRect(x: 0, y: -cut, width: outline.body.width, height: outline.body.height + cut), tip: away(from: tip, on: drawn.side))
+                               content: CGRect(x: 0, y: -cut, width: outline.body.width, height: outline.body.height + cut), tip: away(from: tip, on: drawn.side),
+                               margin: Settings.shared.data.ui.pinPopoverInset)
         }
         // macOS may show a window that reaches onto another screen on that one alone.
         if cut > 0, let screen = host?.window?.screen, NSScreen.screens.contains(where: { $0 != screen && $0.frame.intersects(next().contentOnScreen) }) { cut = 0 }

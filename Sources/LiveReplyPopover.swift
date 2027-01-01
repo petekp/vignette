@@ -60,8 +60,10 @@ final class ReplyPopover {
         guard isUp || host.window?.isVisible == true else { return }
         hanging.resize(to: size, over: isUp ? growTime(to: size) * motion : 0)
         hanging.hang(from: host, at: rect, place: place, animated: isUp)
-        if !isUp { watchWindow() }
-        hanging.open(animated: appearing)
+        if !isUp {
+            watchWindow()
+            hanging.open(animated: appearing)
+        }
         placeLight()
     }
 

@@ -26,12 +26,19 @@ A pin's popover in the annotator (`PinPopoverPanel`, `PinPopoverWindow`) and a l
 - `PopoverLight` brings the marker's colour out along the edge, bright as the popover opens and faint once it is still. It keeps the
   arrow in sight on a dark page. A pin's popover takes its pin's colour.
 - The content keeps its size and place under a layer's mask while the outline moves, since AppKit draws the labels of a view again
-  when what clips it changes size. While the shoulders are still filling in, the mask fades the content out over some points inside
-  the edge (`PopoverShares.softEdge`), so a passing edge never cuts a word.
+  when what clips it changes size. As the outline comes to within a point of the content, the mask fades the content to
+  nothing at the outline (`PopoverEdgeFade`), so a passing edge never cuts a word, a picture or a button. The fade follows from where the
+  outline is, so a popover sent the other way needs nothing for it. `Drawn.margin` says how far inside the body the content stays.
 - A comment's prompt and target are set once, before its field takes the keys: AppKit ends and starts the editing of a field whose
   prompt changes, which takes about 3 ms. The field made ahead starts with the last comment's (`NoteAhead`).
-- A pin opened again while its popover is closing turns that popover round (`PinPopoverWindow.reopen`), so the shape goes on with
-  the speed it has. A new one would grow beside it.
+- A pin opened again while its popover is closing turns that popover round (`PinPopoverWindow.reopen`, and `NoteAhead.takenBack`
+  for a live comment), so the shape goes on with the speed it has. A new one would grow beside it. Its field's Undo starts again
+  (`PopoverPanel.forgetUndo`), since its words may have been posted.
+- A live comment gives the keys back before it starts to shrink, and drops the picture that cross-fades its glass as the keys go
+  (`HangingPopover.dropLook`): that picture is of the whole popover, and would stand over the smaller one.
+- The panel takes the mouse only while the pointer is on its outline (`PopoverPanel.passesPresses`), which it works out from each move
+  of the pointer and each step of its own. So a file can be dropped on the app beside it. A press that comes with no move before it, as
+  from Voice Control, lands on a clear window behind the body (`PopoverPressCatcher`), which hands it on.
 - A comment sent to a session closes at `PopoverMotion.leavingPace` from Return, and its marker leaves once `clearTime` has
   passed (`SentPinsTrip`), so the two never cross.
 - With Reduce Motion the popover only fades, whole, over 0.12 s. A popover that goes and comes back with its pin does that too.

@@ -119,7 +119,7 @@ final class InkDemoField {
         body.path = path
         body.shadowPath = path
         // Drawn at half the size of a popover.
-        shownPart.cut(to: path ?? whole, softEdge: next.softEdge / 2)
+        shownPart.cut(to: path ?? whole, fade: PopoverEdgeFade(whole, of: double, margin: Self.inset * 2)?.moved(by: half))
         written.mask = next == .whole ? nil : shownPart
         written.opacity = Float(min(max(next.words, 0), 1))
         layer.opacity = Float(min(max(next.seen, 0), 1))

@@ -58,6 +58,8 @@ final class HangingPopover {
     private lazy var height = Tween(initial: 0, file: "LiveNoteContent", function: "fit") { [weak self] _ in self?.applySize() }
     /// What its content has room for while the body changes size.
     private var contentRoom: CGSize = .zero
+    /// Whether its words could be read at the last step.
+    private var wasReadable = false
     /// It has a new size to grow to, and its first step comes with the next refresh.
     private(set) var isAboutToGrow = false
     private lazy var motion = PopoverMotion(name: "HangingPopover.motion") { [weak self] _ in self?.place() }
@@ -157,6 +159,7 @@ final class HangingPopover {
     func close(after delay: CFTimeInterval = 0, pace: Double = 1, animated: Bool = true, then gone: (@MainActor () -> Void)? = nil) {
         stop()
         let leave: @MainActor () -> Void = { [self] in
+            dropLook()
             motion.close(pace: pace, animated: animated && isShown) { [self] in
                 takeDown()
                 gone?()
@@ -165,6 +168,18 @@ final class HangingPopover {
         }
         guard delay > 0 else { return leave() }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MainActor.assumeIsolated(leave) }
+    }
+
+    /// It is shrinking back into the mark it hangs from at `place`, and in full sight, so it can go on where it is instead (`goOn`).
+    func isClosing(at place: PopoverPlace) -> Bool {
+        let isInSight = isShown && !isHidden && alpha == 1
+        return stopped && isInSight && motion.isMoving && !motion.isOpen && from?.anchor != nil && from?.at == place.at && edge == place.edge
+    }
+
+    /// It stays after all. `open` turns it round from the shape and the speed it has.
+    func goOn() {
+        stopped = false
+        coversLightGlass = false
     }
 
     func takeDown() { panel.takeDown() }
@@ -222,33 +237,6 @@ final class HangingPopover {
         if panel.alphaValue != seen { panel.alphaValue = seen }
         for over in turningPanels where over.parent === panel { over.alphaValue = turning.value }
     }
-
-    /// Carries the popover as it looks now over to how it looks next, glass included: it stays for `delay`, then
-    /// cross-fades over `duration`. Called again before that ends, it starts from the next look.
-    func fadeLook(after delay: CFTimeInterval, over duration: CFTimeInterval) {
-        guard delay > 0 || duration > 0, let layer = frameLayer else { return }
-        let fade = CATransition()
-        fade.type = .fade
-        // Core Animation reads 0 as its own default duration.
-        fade.duration = max(duration, 0.001)
-        fade.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + delay
-        fade.fillMode = .backwards
-        layer.add(fade, forKey: "look")
-    }
-
-    /// Takes the popover off the screen in one frame, before its window closes. The window's alpha alone was applied
-    /// up to 0.17 s late, when the main thread was busy with what takes its place.
-    func vanish() {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        frameLayer?.opacity = 0
-        CATransaction.commit()
-        panel.alphaValue = 0
-        CATransaction.flush()
-    }
-
-    /// The layer that holds the popover's glass and its content.
-    private var frameLayer: CALayer? { panel.glass.layer }
 
     /// It is closing: it moves and shows again no more.
     func stop() {
@@ -374,10 +362,12 @@ final class HangingPopover {
         let at = StateReport.flipped(window.convertToScreen(host.convert(rect, to: nil)))
         let visible = StateReport.screen(at: CGPoint(x: at.midX, y: at.midY)).map { StateReport.flipped($0.visibleFrame) }
         let body = CGSize(width: width.value.rounded(), height: height.value.rounded())
-        let wasReadable = isReadable, was = panel.bodyOnScreen
+        let was = panel.bodyOnScreen
         panel.draw(HangingPanel.drawn(body, content: isResizing ? contentRoom : size, hungFrom: at, edge: side, on: visible, shares: motion.shares))
         showStrength()
-        if panel.bodyOnScreen != was || isReadable != wasReadable { onChange?() }
+        let isReadable = isReadable, hasChanged = panel.bodyOnScreen != was || isReadable != wasReadable
+        wasReadable = isReadable
+        if hasChanged { onChange?() }
     }
 
     private func slide(to rect: CGRect, duration: CFTimeInterval) {
