@@ -13,8 +13,6 @@ final class NoteTrash: NSButton {
     private var hovered = false
 
     static let size = NoteLayout.buttonHeight
-    private static let symbolSize: CGFloat = 12
-    private static let restOpacity: CGFloat = 0.65
     private static let hoverFade: TimeInterval = 0.12
     private static let words = "Delete comment"
     /// How far the pointer has to move, in points, before a press counts.
@@ -23,8 +21,7 @@ final class NoteTrash: NSButton {
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: Self.size, height: Self.size))
         isBordered = false
-        image = NSImage(systemSymbolName: "trash", accessibilityDescription: Self.words)?
-            .withSymbolConfiguration(.init(pointSize: Self.symbolSize, weight: .medium))
+        image = NoteLayout.icon("trash", describedAs: Self.words)
         contentTintColor = NoteLayout.wordsColor
         toolTip = Self.words
         setAccessibilityLabel(Self.words)
@@ -37,6 +34,9 @@ final class NoteTrash: NSButton {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// From the button's edge to its symbol.
+    var room: CGFloat { (Self.size - NoteLayout.iconWidth(image)) / 2 }
 
     func show(_ shown: Bool, over duration: TimeInterval) {
         guard shown != isShown else { return }
@@ -52,7 +52,7 @@ final class NoteTrash: NSButton {
         let isFocused = window?.firstResponder === self
         NSAnimationContext.runAnimationGroup { context in
             context.duration = duration
-            animator().alphaValue = !isShown ? 0 : hovered || isFocused ? 1 : Self.restOpacity
+            animator().alphaValue = !isShown ? 0 : hovered || isFocused ? 1 : NoteLayout.quietStrength(in: effectiveAppearance)
         }
     }
 
@@ -70,6 +70,11 @@ final class NoteTrash: NSButton {
 
     override func mouseDown(with event: NSEvent) {
         if counts(NSEvent.mouseLocation, clicks: event.clickCount) { super.mouseDown(with: event) }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        fade(over: 0)
     }
 
     override func mouseEntered(with event: NSEvent) {

@@ -17,7 +17,6 @@ final class InkDemoField {
     static let top: CGFloat = 6.5
     static let lineHeight: CGFloat = 13
     static var height: CGFloat { top + lineHeight + top }
-    private static let returnWidth: CGFloat = 12
     /// How far the arrow reaches from the field's side toward its pin.
     static let arrow: CGFloat = 5.5
     /// How far the field's side stays from what it hangs from.
@@ -30,7 +29,7 @@ final class InkDemoField {
     private let light = PopoverLight(Settings.shared.data.ui.pinStyle.personColor)
     private let words = CATextLayer()
     private let caret = CALayer()
-    private let returnKey = CATextLayer()
+    private let returnSign = CALayer()
     /// What is written on the field, cut to its outline while that moves.
     private let written = CALayer()
     private let shownPart = PopoverCut()
@@ -39,12 +38,10 @@ final class InkDemoField {
     private var glassDark: Double?
     private var hung: (side: PinPopoverPlace.Side, tip: CGFloat)?
     private var shares: PopoverShares?
-    /// Text layers not yet given their words. Each first draws in a frame of its own (`prepareNext`),
-    /// not all together in the frame the field first opens.
-    private var unwritten: [(layer: CATextLayer, words: String)]
+    /// The words first draw in a frame of their own (`prepareNext`), not in the frame the field first opens.
+    private var isWritten = false
 
     init() {
-        unwritten = [(returnKey, "↩"), (words, NoteContent.sendPlaceholder)]
         layer.anchorPoint = .zero
         layer.bounds.size = CGSize(width: Self.width, height: Self.height)
         layer.actions = Self.still
@@ -55,13 +52,10 @@ final class InkDemoField {
         body.lineWidth = 0.5
         layer.addSublayer(body)
         layer.addSublayer(light)
-        for text in [words, returnKey] {
-            text.contentsScale = 2
-            text.actions = Self.still
-            text.truncationMode = .end
-            written.addSublayer(text)
-        }
-        for part in [caret, written, light] { part.actions = Self.still }
+        words.contentsScale = 2
+        words.truncationMode = .end
+        for part in [words, returnSign] { written.addSublayer(part) }
+        for part in [words, returnSign, caret, written, light] { part.actions = Self.still }
         written.addSublayer(caret)
         layer.addSublayer(written)
         caret.backgroundColor = NSColor.controlAccentColor.cgColor
@@ -126,22 +120,21 @@ final class InkDemoField {
     }
 
     /// Draws one more part of the field for the first time while it is still closed: its colours, then
-    /// each text layer. Returns false once every part has drawn, so its first opening draws nothing new.
+    /// its words. Returns false once every part has drawn, so its first opening draws nothing new.
     func prepareNext(dark: Bool) -> Bool {
         if isUnpainted(dark: dark) {
             paint(dark: dark)
             return true
         }
-        guard !unwritten.isEmpty else { return false }
-        let next = unwritten.removeFirst()
-        next.layer.string = next.words
+        guard !isWritten else { return false }
+        isWritten = true
+        words.string = NoteContent.sendPlaceholder
         return true
     }
 
     func show(_ state: State, dark: Bool, motion: Bool) {
         if isUnpainted(dark: dark) { paint(dark: dark) }
-        unwritten.forEach { $0.layer.string = $0.words }
-        unwritten = []
+        isWritten = true
         cut(to: state.shares)
         if state.words != shownWords {
             shownWords = state.words
@@ -154,14 +147,12 @@ final class InkDemoField {
     }
 
     private func layout() {
-        words.frame = CGRect(x: Self.inset, y: Self.top, width: Self.width - 2 * Self.inset - Self.returnWidth - 4, height: Self.lineHeight)
+        let sign = NoteLayout.icon("return", size: Self.labelSize)?.size ?? .zero, signX = Self.width - Self.inset + NoteLayout.iconBearing - sign.width
+        words.frame = CGRect(x: Self.inset, y: Self.top, width: signX - Self.inset - 4, height: Self.lineHeight)
         words.font = NSFont.systemFont(ofSize: Self.wordsSize)
         words.fontSize = Self.wordsSize
         caret.frame = CGRect(x: Self.inset, y: Self.top + 1, width: 1.2, height: 11)
-        returnKey.font = NSFont.systemFont(ofSize: Self.labelSize, weight: .medium)
-        returnKey.fontSize = Self.labelSize
-        returnKey.alignmentMode = .right
-        returnKey.frame = CGRect(x: Self.width - Self.inset - Self.returnWidth, y: Self.top + 1.5, width: Self.returnWidth, height: Self.lineHeight)
+        returnSign.frame = CGRect(x: signX, y: Self.top + (Self.lineHeight - sign.height) / 2, width: sign.width, height: sign.height)
     }
 
     private func isUnpainted(dark: Bool) -> Bool {
@@ -177,7 +168,9 @@ final class InkDemoField {
         body.fillColor = GlassShade.over(glass, strength: strength, dark: dark).cgColor
         body.strokeColor = dark ? CGColor(gray: 1, alpha: 0.16) : CGColor(gray: 0, alpha: 0.18)
         body.shadowColor = CGColor(gray: 0, alpha: 0.3)
-        returnKey.foregroundColor = NoteLayout.quietColor.resolved(dark: dark)
+        let color = NSColor(cgColor: NoteLayout.quietColor.resolved(dark: dark)) ?? .black
+        returnSign.contents = NoteLayout.icon("return", size: Self.labelSize)?
+            .withSymbolConfiguration(.init(paletteColors: [color]))?.layerContents(forContentsScale: 2)
     }
 
     private static func wordsWidth(of words: String) -> CGFloat {

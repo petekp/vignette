@@ -150,7 +150,7 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
 - Nothing in the first comment builds or draws for the first time in the frame it appears. The gel's
   pipelines are built on a background queue as the demo starts (`InkGel.buildAhead`). In the
   page's opening, from 0.5 s, `InkDemoPlayer.prepareNext` does one piece a frame: the field's colours and
-  each of its words (`InkDemoField.prepareNext`), and the page's brightness. The pins choose their edge
+  its words (`InkDemoField.prepareNext`), and the page's brightness. The pins choose their edge
   from that page, as a pin on a page does (`LiveMarksLayer.page`), never from the screen: the screen's
   read leaves out Vignette's own windows, so it would give what lies behind Settings. Then it reads the pin number's face (`PinTeardrop.readFace`) off the main
   thread. Never draw a pin early in a hidden layer: in the VM that frame took 12.7 ms, and the

@@ -16,7 +16,13 @@ enum NoteLayout {
     /// Full white or black, as a system popover blends its words. `labelColor` is 85 % of that.
     static let wordsColor = NSColor.ink(dark: 1, light: 1)
     /// The quieter words on the same glass: the ↩, the target's name once the note is sent, and the reply's row and question.
-    static let quietColor = NSColor.ink(dark: 0.65, light: 0.67)
+    static let quietColor = NSColor.ink(dark: quiet.dark, light: quiet.light)
+    private static let quiet: (dark: CGFloat, light: CGFloat) = (0.65, 0.67)
+
+    /// The strength of `quietColor` in `appearance`, for what fades between it and `wordsColor`.
+    static func quietStrength(in appearance: NSAppearance) -> CGFloat {
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? quiet.dark : quiet.light
+    }
     static var lineHeight: CGFloat { ceil(font.ascender - font.descender + font.leading) }
     static var wordsWidth: CGFloat { width - inset * 2 }
     static var fieldWidth: CGFloat { wordsWidth + fieldTextInset * 2 }
@@ -56,6 +62,13 @@ enum NoteLayout {
     static let logoSize: CGFloat = 14
     static let gap: CGFloat = 5
     static var labelFont: NSFont { .systemFont(ofSize: 12, weight: .medium) }
+    /// A symbol of the row, in the size and weight of `labelFont` so that it matches the words beside it.
+    static func icon(_ symbol: String, size: CGFloat = labelFont.pointSize, describedAs words: String? = nil) -> NSImage? {
+        NSImage(systemSymbolName: symbol, accessibilityDescription: words)?.withSymbolConfiguration(.init(pointSize: size, weight: .medium))
+    }
+    /// How far a symbol's ink stays inside its image on each side.
+    static let iconBearing: CGFloat = 1
+    static func iconWidth(_ icon: NSImage?) -> CGFloat { icon?.size.width ?? 0 }
     /// The target button's height, centred in the row.
     static let buttonHeight: CGFloat = 22
     /// The widest a target's name is shown; past it the name is cut in the middle.
