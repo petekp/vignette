@@ -7,8 +7,8 @@
 - The placeholder of every field for a message or a comment is one colour of ours on every macOS
   (`MessageTextField.placeholderColor`), since the system's is about 2:1 on macOS 15. In the message field it reads at 5:1 or
   better over a white and a black page. In a comment it reads at 4.5:1 or better in dark appearance. In light it reads at
-  4.7:1 or better over a white page and a photo, 4.3:1 over a page of bright text and 3.5:1 over a black one, where full
-  black reads at about 6:1.
+  5.2:1 or better over a white page and a photo, 4.4:1 over a page of bright text and 3.1:1 over a black one, where even
+  full black reads at only 4.4 to 4.6:1.
 - A new surface with words on glass takes the shade: `GlassShadeFill` in SwiftUI, `GlassShadeView` in AppKit, and
   `GlassShadeView.shade(popoverOf:)` or `PopoverShade` for a system popover. Never a number of its own.
 - The shade of a system popover goes in the view round its content, which AppKit clips to the popover's outline, so
