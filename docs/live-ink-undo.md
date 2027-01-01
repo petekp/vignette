@@ -9,7 +9,7 @@ which part, are in `docs/live-ink.md`. ADR 0047 says why live comments have a hi
   - Placing a pin and its first words are one step. Undo takes the pin off. A pin that never had words leaves no step.
   - The changes to a comment in one sitting are one step. A sitting runs from the field taking the keys on the pin
     until it loses them, goes to another pin or closes. Words recognised after that belong to the sitting they were said in.
-  - A comment that goes with its words is one step, and so are comments that go together, as with
+  - A comment that goes with its words is one step, as with the trash in its note, and so are comments that go together, as with
     `vignette://live-ink-clear` or their window closing. One the person emptied first comes back with the words it had
     before they deleted them, and what they changed before that is a step of its own.
   - A move or a resize of a comment's box is one step, and so are arrow keys pressed less than a second apart. What was written before it is a step

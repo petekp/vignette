@@ -36,6 +36,31 @@ final class LiveInkUndoTests: LiveInkListeningCase {
         XCTAssertEqual(liveInk.pins.open, a)
     }
 
+    func testTheTrashTakesACommentWithItsWordsAndUndoBringsBothBack() throws {
+        let note = try write("make it blue", on: a)
+        liveInk.followTrash(of: note)
+        liveInk.hang(note, from: try XCTUnwrap(liveInk.marks.first), at: place(on: a))
+        try type(" and round", in: note)
+        note.content.trash.performClick(nil)
+        XCTAssertEqual(words, [])
+        XCTAssertEqual(liveInk.marks.map(\.id), [])
+        XCTAssertNil(liveInk.note)
+        XCTAssertNil(liveInk.pins.open)
+
+        liveInk.undoLastChange()
+        XCTAssertEqual(words, ["make it blue and round"])
+        XCTAssertEqual(liveInk.marks.map(\.id), [a])
+        XCTAssertEqual(liveInk.openFieldOnUndone()?.id, a)
+    }
+
+    func testTheTrashTakesNoPressMeantForWhatTheNoteCameUpOver() {
+        let trash = NoteTrash(), resting = CGPoint(x: 100, y: 100)
+        trash.cameUp(under: resting)
+        XCTAssertFalse(trash.counts(CGPoint(x: 101, y: 100), clicks: 1))
+        XCTAssertFalse(trash.counts(CGPoint(x: 140, y: 100), clicks: 2))
+        XCTAssertTrue(trash.counts(CGPoint(x: 140, y: 100), clicks: 1))
+    }
+
     func testTwoQuickUndosTakeBackTheDeletionAndThenThePin() throws {
         let note = try write("make it blue", on: a)
         try deleteAll(in: note)

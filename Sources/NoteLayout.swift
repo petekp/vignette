@@ -59,7 +59,7 @@ enum NoteLayout {
     /// The target button's height, centred in the row.
     static let buttonHeight: CGFloat = 22
     /// The widest a target's name is shown; past it the name is cut in the middle.
-    private static let longestLabel: CGFloat = 180
+    private static let longestLabel: CGFloat = 140
 
     /// The width a label of `title` takes in the row, cut at `longestLabel`. A label's cell draws its
     /// words a couple of points in from each side.

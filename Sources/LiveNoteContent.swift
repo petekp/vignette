@@ -1,10 +1,11 @@
 import AppKit
 
-/// What the note's popover shows: the words, then the target and the key that asks.
+/// What the note's popover shows: the words, then the target, the key that asks and the trash.
 @MainActor
 final class NoteContent: NSView {
     let field = LiveTextField()
     let session = SessionButton()
+    let trash = NoteTrash()
     private let key = NSTextField(labelWithString: "↩")
     /// What Return does now, which the key says.
     var returnDoes: LivePins.Button = .plain {
@@ -30,7 +31,9 @@ final class NoteContent: NSView {
         field.setAccessibilityLabel("Note")
         key.setAccessibilityElement(false)
         voiceView.isHidden = true
-        for view in [field, voiceView, session, key] { addSubview(view) }
+        for view in [field, voiceView, session, key, trash] { addSubview(view) }
+        field.nextKeyView = trash
+        trash.nextKeyView = field
         wantsLayer = true
         layer?.addSublayer(light)
     }
@@ -63,7 +66,19 @@ final class NoteContent: NSView {
         case .send(let count): ("Send \(count) ↩", "Return sends every pin")
         }
         key.sizeToFit()
-        key.setFrameOrigin(CGPoint(x: NoteLayout.width - NoteLayout.inset - key.frame.width, y: key.frame.minY))
+        key.setFrameOrigin(CGPoint(x: keyX, y: key.frame.minY))
+    }
+
+    /// The ↩ ends at the row's edge, or at the trash, which stays there whatever the key says.
+    private var keyX: CGFloat { (trash.isShown ? trashX : NoteLayout.width - NoteLayout.inset) - key.frame.width }
+    /// The symbol ends where the words do, and the button round it goes on past them.
+    private var trashX: CGFloat { NoteLayout.width - NoteLayout.inset + 4 - NoteTrash.size }
+
+    /// Shows the trash while the note hangs from a pin, over `duration`.
+    func showTrash(_ shown: Bool, over duration: TimeInterval) {
+        guard shown != trash.isShown else { return }
+        trash.show(shown, over: duration)
+        layOut(over: duration)
     }
 
     /// How long the popover takes to grow or shrink to the words, at full motion.
@@ -89,7 +104,8 @@ final class NoteContent: NSView {
         let rowY = NoteLayout.top + words + NoteLayout.belowWords
         key.sizeToFit()
         move(session, to: CGPoint(x: NoteLayout.inset - SessionButton.pad, y: rowY + (NoteLayout.row - SessionButton.height) / 2), over: duration)
-        move(key, to: CGPoint(x: NoteLayout.width - NoteLayout.inset - key.frame.width, y: rowY + (NoteLayout.row - key.frame.height) / 2), over: duration)
+        move(key, to: CGPoint(x: keyX, y: rowY + (NoteLayout.row - key.frame.height) / 2), over: duration)
+        move(trash, to: CGPoint(x: trashX, y: rowY + (NoteLayout.row - NoteTrash.size) / 2), over: duration)
         let size = CGSize(width: NoteLayout.width, height: rowY + NoteLayout.row)
         if window == nil { setFrameSize(size) }
         return size
@@ -145,9 +161,10 @@ final class NoteContent: NSView {
     }
 
     /// Sent: the target settles into the row the conversation shows, a name rather than a button, and
-    /// the key that asks fades, over `duration`.
+    /// the key that asks and the trash fade, over `duration`.
     func settle(duration: CFTimeInterval) {
         session.settle(duration: duration)
+        trash.show(false, over: duration)
         NSAnimationContext.runAnimationGroup { context in
             context.duration = duration
             key.animator().alphaValue = 0

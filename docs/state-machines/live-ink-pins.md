@@ -108,7 +108,7 @@ Pins out of sight (`waitingPins`: on a minimized or covered window or another Sp
 `LivePins` owns them from the first letter, in the pin's entry, first in `unsent` and then in `sent`. The copy on
 the mark (`LivePin.words`) and the one in the ask's message are never read back. Three things end that:
 
-1. The person takes the pin away: Esc or Return on it once they emptied it, or clearing the screen.
+1. The person takes the pin away: the trash in its note, Esc or Return on it once they emptied it, or clearing the screen.
 2. Its ask is answered, or a session takes it. Its window closing then takes the pin.
 3. An Undo takes back its placing.
 
