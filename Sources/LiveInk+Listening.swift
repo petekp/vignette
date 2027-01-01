@@ -175,7 +175,7 @@ extension LiveInk {
         }
         guard !returnIsOwedWords(command: waiting.command) else { return false }
         returnForWords = nil
-        pressReturn(command: waiting.command)
+        whenHandLetsGo { $0.pressReturn(command: waiting.command) }
         return true
     }
 
@@ -289,9 +289,15 @@ extension LiveInk {
         note?.stopListening()
         let tookReturnBack = returnForWords?.takenBack == true
         returnForWords = nil
-        let sendsNow = sending && !tookReturnBack && Settings.shared.data.liveInkSendWhenQuiet && !isInking && note != nil
+        if sending, !tookReturnBack, Settings.shared.data.liveInkSendWhenQuiet { sendAsTalkingStopped(heard: heard) }
+    }
+
+    /// Nothing leaves from under a hand that drags its box.
+    private func sendAsTalkingStopped(heard: [Mark.ID: String]) {
+        guard boxes.drag == nil else { return whenHandLetsGo { $0.sendAsTalkingStopped(heard: heard) } }
         let passedOver = waitingPins.union(pins.givenBack)
-        if sendsNow, pins.goAsTalkingStops(heard: heard, waiting: passedOver) { sendSaidPins(passingOver: passedOver) }
+        guard !isInking, note != nil, pins.goAsTalkingStops(heard: heard, waiting: passedOver) else { return }
+        sendSaidPins(passingOver: passedOver)
     }
 
     /// A key typed in the note takes over from speech: listening ends, and the words stay the

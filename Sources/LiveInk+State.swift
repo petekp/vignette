@@ -26,6 +26,7 @@ extension LiveInk {
             "windows": windows.stateJSON,
             "new": newInk.count,
             "pins": pinsJSON,
+            "box": boxesJSON,
             "veil": veil.stateJSON ?? NSNull(),
             "steps": stepsLeft,
             "focus": focusRun.map { run -> Any in

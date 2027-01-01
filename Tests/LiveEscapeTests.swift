@@ -13,6 +13,9 @@ final class LiveEscapeTests: XCTestCase {
         state.composing = true
         XCTAssertEqual(LiveEscape.next(state), .cancelPress)
         state.pressing = false
+        state.draggingBox = true
+        XCTAssertEqual(LiveEscape.next(state), .cancelDrag)
+        state.draggingBox = false
         XCTAssertNil(LiveEscape.next(state), "the input method takes Esc while it composes")
         state.composing = false
         XCTAssertEqual(LiveEscape.next(state), .closeSessionList)

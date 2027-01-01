@@ -162,6 +162,7 @@ A pure value: the changes to unsent comments that an Undo can take back.
 | sitting | the same, with its words deleted | no sitting | a step for what changed before the deletion, then one for the deletion |
 | any | a pin's words change with no field on it | unchanged | `settled` follows; a first one makes the placing's step |
 | any | pins with words are gone, unsent | unchanged | one step for all of them |
+| any | `moved`: the person moved or resized a comment's box | no sitting, when it was that comment's | a step for the words written before, then one with the box's old place, which counts only while the box can move |
 | any | an ask takes a pin, or gives it back | unchanged | `sent`: its steps are passed over, or count again |
 | a step that counts | `undo` | that step gone, but for its comments out of sight | `settled` is how the comments were before it, so applying it makes no step |
 
@@ -171,7 +172,7 @@ A pure value: the changes to unsent comments that an Undo can take back.
 - A step holds only comments that had words. Checked by: `LiveCommentHistoryTests`.
 - A sent comment is never taken for a deleted one, also once its steps went past the limit. Checked by: `LiveCommentHistoryTests`.
 - An Undo changes no comment out of sight, nor brings one back there. Checked by: `LiveInkUndoTests`.
-- The key is held only while a step counts and no field is up. Checked by: `holdUndo`, nothing tests it.
+- The key is held only while a step counts, and no field is up or the selected box moved last. Checked by: `holdUndo`, nothing tests it.
 
 ### PinHandOff, a pin going from a surface to its window (implicit)
 

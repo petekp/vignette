@@ -37,6 +37,7 @@ final class LiveInk {
     /// surfaces keep the rest: marks drawn where no window is.
     let windows = LiveWindows()
     let veil = LiveVeil()
+    let boxes = LiveBoxHand()
     /// The working sessions Send can reach, newest first, as the candidates found so far: once from
     /// the kept lists, then again as each client's fresh answer arrives.
     var listSessions: ((@escaping (DestinationChoice.Candidates) -> Void) -> Void)?
@@ -206,6 +207,7 @@ final class LiveInk {
                 self?.bringNoteBack()
                 self?.followPinsInSight()
                 self?.openFieldOnPutBack()
+                self?.followBoxes()
                 self?.holdEscape()
                 self?.followChanges()
                 self?.holdKeyTap()
@@ -334,11 +336,6 @@ final class LiveInk {
     /// The marks on the screen, and the conversations about to take their notes' places.
     var shownIDs: Set<Mark.ID> { Set(marks.map(\.id)).union(handingTo.values) }
 
-    var noteAgent: AgentClient {
-        note?.target.responder
-            ?? DestinationChoice.noteTarget(in: nil, conversing: responders.conversing, responders: responders.offers).target.agent
-    }
-
     /// Asks the responder about the pins just sent, with `words` as the conversation quotes them, or about
     /// the ink asked about last when there are none, as a follow-up. The pins still unsent stay out of it. The picture is taken now, and the ask waits for the
     /// asks to the responder before it (`LiveAsks.Effect.send`). With `session`, sends the picture and
@@ -353,6 +350,7 @@ final class LiveInk {
     func ask(_ words: String, to agent: AgentClient, sendingTo session: (destination: AgentDestination, title: String)? = nil,
              from note: (panel: LiveNotePopover, place: PopoverPlace, tag: CGRect?)? = nil,
              following reply: Mark? = nil, picked: LiveAnswerActions.Pick? = nil, at pointer: CGPoint? = nil) -> Result<Void, LiveResponder.Failure> {
+        settleBoxes()
         let trimmed = words.trimmingCharacters(in: .whitespacesAndNewlines)
         // Unsent, being placed, or on its way out: ⌘Return takes the pins without words off only after this.
         let isUnaskedPin = { [pins] (mark: Mark) in mark.livePin != nil && !pins.isSent(mark.id) }

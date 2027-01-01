@@ -72,4 +72,22 @@ extension LivePacket {
     static func captureFailed(_ error: Error) -> Failure {
         Failure(reason: "Vignette couldn't capture the window.", detail: "capture: \(error.localizedDescription)")
     }
+
+    /// `window` alone, with `ink`, the person's marks on it, drawn in.
+    @MainActor
+    static func alone(_ window: SCWindow, ink: [Mark], plan: Plan.Alone, style: TextStyle, markStyle: MarkStyle) async throws -> Alone {
+        let frame = window.frame
+        let capture: CGImage
+        do {
+            capture = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window),
+                                                                 configuration: configuration(frame, scale: scale(at: CGPoint(x: frame.midX, y: frame.midY))))
+        } catch {
+            throw captureFailed(error)
+        }
+        let picture = try await Task.detached(priority: .userInitiated) {
+            try Alone.picture(of: ink, on: capture, frame: frame, style: style, markStyle: markStyle)
+        }.value
+        return Alone(window: plan.window, app: window.owningApplication?.applicationName, title: window.title, picture: picture,
+                     ink: plan.ink, covered: plan.covered, outside: plan.outside, capture: capture, frame: frame, drawn: Set(ink.map(\.id)))
+    }
 }

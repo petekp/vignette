@@ -85,6 +85,7 @@ extension LiveInk {
         let owed = pinsOwedWords
         let staying = pins.staying(of: Set(marks.map(\.id)), asking: asks.askingFirst, owed: owed)
         guard !staying.isEmpty else { return [] }
+        boxes.stranded.formUnion(staying)
         keptForWords.formUnion(staying.intersection(owed).filter { $0 != pins.open })
         var moved = false
         let hadKeys = note?.hasKeys == true

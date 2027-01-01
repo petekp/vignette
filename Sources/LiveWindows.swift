@@ -17,6 +17,8 @@ final class LiveWindows {
     var onLifted: (() -> Void)?
     /// The unsent pins, which `covered` is kept for.
     var drafts: (() -> Set<Mark.ID>)?
+    /// When a popover last went along with a moving box.
+    var noteMovedAt: CFTimeInterval = 0
     /// The unsent pins on windows on the screen that the person cannot see, at the last look (`lookForCovered`).
     var covered: Set<Mark.ID> = []
     var lastCoverLook: CFTimeInterval = 0
@@ -83,6 +85,8 @@ final class LiveWindows {
         var reorders = 0
         /// It moved since it last came to rest.
         var moved = false
+        /// Accessibility says when it moves.
+        var tellsOfMoves = false
 
         init(id: CGWindowID, pid: pid_t, app: String?, frame: CGRect, host: NSWindow?, overlay: WindowOverlay = WindowOverlay()) {
             self.id = id
@@ -390,7 +394,7 @@ final class LiveWindows {
         if windows.isEmpty { stop() }
     }
 
-    static func translated(_ mark: Mark, by offset: CGVector) -> Mark {
+    nonisolated static func translated(_ mark: Mark, by offset: CGVector) -> Mark {
         var moved = mark
         switch mark.geometry {
         case .rectangle(let frame): moved.geometry = .rectangle(frame.offsetBy(dx: offset.dx, dy: offset.dy))

@@ -40,8 +40,9 @@ The rest of the pins' rules are in `pins.md`, which lists them.
   above its place at rest (`PinHeight.size`), so one at rest is `ui.pinSize` across.
 - A pin that a drag moves (`EditorCore.heldPins`) comes up 12 points more on a spring that passes its height a little, and
   settles when the hand lets go (`EditorPins.holds`, `PinRises`). A pin being placed, or whose area is resized, does not.
-  With Reduce Motion no pin changes its height: its light alone says that it is raised (`EditorPins.height`). A pin on
-  the live screen has no hover, selection or drag, so it stays at rest.
+  With Reduce Motion no pin changes its height: its light alone says that it is raised (`EditorPins.height`). On the live
+  screen `LiveBoxLook` says how high and how bright a comment's box is (`docs/live-ink-boxes.md`): its handles are round, and
+  give off half the light the annotator's do.
 - Each shape's piece reaches as far as its light and its shadow go at its height (`PinGel.Margins`). The margin steps through
   four heights (`PinHeight.rooms`), so a pin on its way up does not lay out a picture of another size at each step. An outline's
   piece ends where its light is under half a step of a colour (`Margins.outline`): the outlines of many areas have most of the pixels.

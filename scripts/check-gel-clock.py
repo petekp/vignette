@@ -43,6 +43,9 @@ ALLOWED = {
     ("AnnotationController+ShowingAndHiding.swift", "probeEvents", "Timer"):
         "a 1 ms timer that asks the window server which window a press at the frame's centre reaches; "
         "it moves and draws nothing",
+    ("LiveInk+Box.swift", "startBoxTap", "Timer"):
+        "looks every 0.15 s at which part of a live comment's box is under the pointer, which lights it and "
+        "picks the pointer's shape; a box moves on InkClock only",
 }
 
 

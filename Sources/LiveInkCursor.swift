@@ -46,6 +46,14 @@ final class LiveInkCursor {
         setter.setNow { took in DispatchQueue.main.async { done(took) } }
     }
 
+    /// Shows what `choose` answers again and again for a moment. macOS gives the app whose window takes the keys an arrow, some
+    /// milliseconds after the window took them, and one set a refresh leaves that arrow up for a frame.
+    func keepAsKeysCome() {
+        guard isHeld else { return }
+        setter.cursor = choose()
+        setter.keep(for: 0.06)
+    }
+
     @objc private func chooseAgain() { setter.cursor = choose() }
 }
 
@@ -79,6 +87,16 @@ private final class CursorSetter: NSObject, @unchecked Sendable {
 
     func setNow(done: @escaping @Sendable (CFTimeInterval) -> Void) {
         Self.thread.perform { [self] in done(set()) }
+    }
+
+    func keep(for time: CFTimeInterval) {
+        Self.thread.perform { [self] in
+            let end = CACurrentMediaTime() + time
+            while cursor != nil, CACurrentMediaTime() < end {
+                set()
+                usleep(1000)
+            }
+        }
     }
 
     @discardableResult

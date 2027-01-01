@@ -14,6 +14,8 @@ enum LiveEscape {
     enum Step: String, Equatable {
         /// The press under way places nothing, the area it was drawing goes, and the hold goes on.
         case cancelPress = "cancel-press"
+        /// A comment's box in the person's hand goes back to where the drag began.
+        case cancelDrag = "cancel-drag"
         /// The field is on its way to a pin and waits for a menu to close: it stays on the pin it was on, and
         /// a pin it was waiting for that has no words goes.
         case dropWaitingPin = "drop-waiting-pin"
@@ -51,6 +53,8 @@ enum LiveEscape {
         var inking = false
         /// The button is down in a press that will place or open a pin.
         var pressing = false
+        /// A comment's box is being dragged.
+        var draggingBox = false
         /// The field goes to a pin placed or opened over a menu once the menu has closed.
         var pinWaitsForMenu = false
         /// An input method or a dead key is composing text in the field that has the keys, the comment's or Reply's,
@@ -103,6 +107,7 @@ enum LiveEscape {
     static func next(_ state: Snapshot) -> Step? {
         guard state.isOn, state.screenIsFree, !state.menuOpen else { return nil }
         if state.pressing { return .cancelPress }
+        if state.draggingBox { return .cancelDrag }
         if state.pinWaitsForMenu { return .dropWaitingPin }
         let escIsTheInputMethods = state.composing && !state.escapeKeepsChord
         if escIsTheInputMethods { return nil }

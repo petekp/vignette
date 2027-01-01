@@ -18,8 +18,24 @@ extension LiveInk {
     struct Prepared {
         var of: LiveCapturedInk
         let plan: LivePacket.Plan
-        let packet: Task<LivePacket, Error>
+        var packet: Task<LivePacket, Error>
         var glance: Task<LivePacket.Glance?, Never>?
+        /// The newest packet of these pins on these windows that is done, for one that cannot be taken.
+        let done: Done
+
+        @MainActor
+        init(of: LiveCapturedInk, plan: LivePacket.Plan, packet: Task<LivePacket, Error>, glance: Task<LivePacket.Glance?, Never>? = nil,
+             done before: LivePacket? = nil) {
+            let done = Done(before)
+            (self.of, self.plan, self.packet, self.glance, self.done) = (of, plan, packet, glance, done)
+            Task { if let packet = try? await packet.value { done.packet = packet } }
+        }
+
+        @MainActor
+        final class Done {
+            fileprivate(set) var packet: LivePacket?
+            init(_ packet: LivePacket?) { self.packet = packet }
+        }
     }
 
     /// How long the menus open under a new pin wait for their picture before they are closed.
@@ -29,31 +45,39 @@ extension LiveInk {
     /// need not wait for a capture and shows the menus open now (`showingMenu`). The glance at the window comes
     /// long before the packet.
     func prefetch(at point: CGPoint, showingMenu: Bool = false) {
-        prepared?.packet.cancel()
         let person = ink
         let new = newInk
-        let plan = picturePlan(for: new)
+        let plan = picturePlan(for: new), windows = windowFrames(of: person)
+        let earlier = prepared.flatMap { $0.of.canStandIn(for: person, windows: windows) && $0.plan == plan ? $0.done.packet : nil }
+        // Text is read one picture at a time, so one still being read would hold this one up, and Return with it.
+        prepared?.packet.cancel()
         let inkWindows = inkWindows(of: person)
         let ui = Settings.shared.data.ui
         let (glances, glanced) = AsyncStream<LivePacket.Glance>.makeStream()
         let packet = Task { @MainActor in
             defer { glanced.finish() }
-            return try await LivePacket.build(plan, at: point, ink: person, inkWindows: inkWindows, style: ui.textStyle,
-                                              markStyle: ui.markStyle, glanced: { glanced.yield($0) })
+            do {
+                let taken = try await LivePacket.build(plan, at: point, ink: person, inkWindows: inkWindows, style: ui.textStyle,
+                                                       markStyle: ui.markStyle, glanced: { glanced.yield($0) })
+                if earlier == nil || taken.shows(plan) { return taken }
+            } catch where earlier == nil || Task.isCancelled { throw error } catch {}
+            // The window closed before it was captured again.
+            guard let earlier else { throw CancellationError() }
+            return try await earlier.redrawn(with: person, style: ui.textStyle, markStyle: ui.markStyle)
         }
         let glance = Task { @MainActor () -> LivePacket.Glance? in
             for await glance in glances { return glance }
             return nil
         }
-        let captured = LiveCapturedInk(ink: person, new: Set(new.map(\.id)), windows: windowFrames(of: person), showsMenu: showingMenu)
-        prepared = Prepared(of: captured, plan: plan, packet: packet, glance: glance)
+        let captured = LiveCapturedInk(ink: person, new: Set(new.map(\.id)), windows: windows, showsMenu: showingMenu)
+        prepared = Prepared(of: captured, plan: plan, packet: packet, glance: glance, done: earlier)
     }
 
     /// The pins stayed where they were as their window closed, so its picture is the last of it.
     func keepLastPicture(under ids: Set<Mark.ID>) {
         prepared?.of.windowClosed(under: ids)
         for id in captures.keys { captures[id]?.of.windowClosed(under: ids) }
-        if !isOfPinsNow(prepared) { takeBackPicture() }
+        if isOfPinsNow(prepared) { redrawLastPicture() } else { takeBackPicture() }
     }
 
     /// The pins an ask gave back are asked about again with its picture.
@@ -62,7 +86,7 @@ extension LiveInk {
         dropPrepared()
         prepared = captures.removeValue(forKey: latest)
         // A window still open may show something else by now: with no glance, opening the field captures it again.
-        if prepared?.of.isLastPicture == false { prepared?.glance = nil }
+        if prepared?.of.isLastPicture == false { prepared?.glance = nil } else { redrawLastPicture() }
     }
 
     private func isOfPinsNow(_ capture: Prepared?) -> Bool {

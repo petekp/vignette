@@ -28,6 +28,7 @@ The names in brackets are `// MARK:` sections.
 | Speaking while the chord is held | `LiveInk+Listening.swift`, `SpokenTurns.swift` (which pin each word goes to), `LiveListening.swift`, `Microphone.swift`, `Transcriber.swift`, `AppleTranscriber.swift` |
 | Claude and Codex on the screen (`docs/live-ink-responders.md`) | `LiveResponders.swift`, `LiveResponder.swift`, `ClaudeDriver.swift`, `CodexDriver.swift`, `CodexIsolation.swift`, `CodexSignIn.swift` |
 | Esc: which step is next, the hotkey that holds it | `LiveEscape.swift`, `LiveInk+Escape.swift`, `HotKey.swift` |
+| A comment's box under the hand: whose press it is, selecting, moving, resizing, what is sent after (`docs/live-ink-boxes.md`) | `LiveBoxTap.swift` (the event tap), `LiveBoxDrag.swift` (where the box goes), `LiveBoxHand.swift` (what is selected and held), `LiveInk+Box.swift`, `LiveBoxMotion.swift` and `LiveInk+BoxMotion.swift` (how it is drawn on its way, the arrow keys), `LivePacket+Moved.swift` (a picture drawn again with its pins moved) |
 | Undo: which changes to an unsent comment are steps, taking one back, the hotkey that holds Z (`docs/live-ink-undo.md`) | `LiveCommentHistory.swift`, `LiveInk+Undo.swift`, `LiveInk+UndoKey.swift` |
 | The answer: reading it, drawing it, steps | `LiveAnswer.swift`, `LiveInk.swift` (Answering) |
 | The reply's popover, the conversation: its question, its row, its words, what it is laid over | `LiveReplyPopover.swift`, `LiveReplyView.swift`, `LiveMarksLayer.swift` (`showPopover`) |
@@ -53,6 +54,7 @@ Live ink's rules are one file per topic. Read the ones for the part you change:
 - `docs/live-ink-surfaces.md`: the overlays that hold the pins on each screen and Space, the marks on windows, the event tap that takes the pointer while inking, and inking over menus.
 - `docs/live-ink-inking.md`: the chord, the pointer while it is held, and how ink and an agent's shapes are drawn.
 - `docs/live-ink-pins.md`: a person's numbered pins on the live screen: placing them, what a click and Return do, and how they are drawn.
+- `docs/live-ink-boxes.md`: an unsent comment's box as an object: whose press it is, selecting, moving and resizing it, and what is sent then.
 - `docs/live-ink-veil.md`: the display dimming round the boxes a person draws: when it lifts, its window, and how it is drawn.
 - `docs/live-ink-esc.md`: how Esc backs out of live ink, one step per press.
 - `docs/live-ink-undo.md`: taking back a change to an unsent comment.

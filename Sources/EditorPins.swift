@@ -208,7 +208,8 @@ final class EditorPins {
             guard case .area(let frame, _) = pin.place, outlineGrown(pin.id) > 0 else { continue }
             areaShapes.append(.outline(frame.applying(transform), width: style.gelOutline * outlineGrown(pin.id), corner: style.gelOutlineCorner,
                                        tint: pinTint(pin.id, maker: pin.maker, resolved: pin.isResolved, area: frame),
-                                       height: PinHeight.outline(style.elevation) * min(outlineGrown(pin.id), 1)))
+                                       height: (PinHeight.outline(style.elevation) + what.lift) * min(outlineGrown(pin.id), 1)))
+            areaShapes[areaShapes.count - 1].light = .outline(lit: what.lit)
         }
         var rings: CGPath?, ringShapes: [Pin.ID: PinGel.Shape] = [:]
         // A box's corner handles already say it is selected, so its pin has no ring.
@@ -293,15 +294,13 @@ final class EditorPins {
         for handles in what.handles {
             guard case .area(let frame, _) = handles.pin.place else { continue }
             let tint = pinTint(handles.pin.id, maker: handles.pin.maker, resolved: handles.pin.isResolved, area: frame)
-            let side = style.gelHandle * sizeDrawn, core = style.gelHandleCore * sizeDrawn, rounding = min(max(style.gelHandleRounding, 0), 0.5)
+            let share = sizeDrawn * what.handleSize
             // The tip marks its own corner, where a press still resizes the area (`areaPinHandles`), so that corner has no square.
-            for corner in handles.corners where corner != handles.pin.tip {
+            for corner in handles.corners where what.tipHasHandle || corner != handles.pin.tip {
                 let corner = corner.applying(transform)
-                let square = CGRect(x: corner.x - side / 2, y: corner.y - side / 2, width: side, height: side)
-                areaShapes.append(PinGel.Shape(rect: square, radius: side / 2, rounding: side * rounding, tint: tint, height: PinHeight.handle(style.elevation)))
-                guard core > 0 else { continue }
-                let middle = CGRect(x: corner.x - core / 2, y: corner.y - core / 2, width: core, height: core)
-                cores.addRoundedRect(in: middle, cornerWidth: core * rounding, cornerHeight: core * rounding)
+                areaShapes.append(.handle(at: corner, share: share, glow: what.handleGlow, style: style, tint: tint, lift: what.lift))
+                let core = PinGel.Shape.handleCore(at: corner, share: share, style: style), rounding = core.rounding ?? 0
+                if core.rect.width > 0 { cores.addRoundedRect(in: core.rect, cornerWidth: rounding, cornerHeight: rounding) }
             }
         }
         handleCores.path = cores

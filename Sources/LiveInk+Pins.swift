@@ -276,6 +276,9 @@ extension LiveInk {
         }
         // The field has not moved to the newest pin yet: a menu is closing.
         guard notePlace?.anchor == open else { return }
+        settleBoxes()
+        // A Return that waited for the hand to let go went first.
+        guard pins.open == open else { return }
         keepWords()
         windows.lookForCovered()
         guard !returnWaitsForWords(command: command) else { return }
@@ -290,6 +293,7 @@ extension LiveInk {
 
     /// Sends every pin but `passedOver`, as the person stopped talking.
     func sendSaidPins(passingOver passedOver: Set<Mark.ID>) {
+        settleBoxes()
         take(pins.pressCommandReturn(waiting: passedOver))
     }
 
@@ -311,6 +315,7 @@ extension LiveInk {
     /// does. Without words, or with no unsent pin, asks again about the pins asked about last.
     func askAsCommand(_ words: String, to agent: AgentClient,
                       sendingTo session: (destination: AgentDestination, title: String)? = nil) -> Result<Void, LiveResponder.Failure> {
+        settleBoxes()
         keepWords()
         windows.lookForCovered()
         let waiting = waitingPins

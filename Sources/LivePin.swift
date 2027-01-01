@@ -43,6 +43,13 @@ struct LivePin: Equatable {
         return moved
     }
 
+    /// The pin at another place, facing the way it did.
+    func put(at place: Pin.Place) -> LivePin {
+        var put = self
+        put.place = place
+        return put
+    }
+
     func teardrop(_ style: PinStyle) -> PinTeardrop {
         PinTeardrop(number: number, agent: false, tip: tip, orientation: orientation, side: style.side, style: style)
     }

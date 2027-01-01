@@ -4,7 +4,8 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
 
 - Esc backs out of live ink one step per press, the first of these that applies (`LiveEscape.next`,
   a pure function of what is up; `LiveEscapeTests`):
-  1. Drop the press under way, with any area it was drawing (`cancel-press`). The hold goes on.
+  1. Drop the press under way, with any area it was drawing (`cancel-press`). The hold goes on. Or put a comment's box that is
+     being dragged back to where the drag began (`cancel-drag`, `docs/live-ink-boxes.md`).
   2. Take off a pin that waits for a menu to close (`drop-waiting-pin`), when it has no words. The field
      stays on the pin it was on, or stays closed, and the other pins stay.
   3. Close the sessions an `@` in the comment field lists (`close-session-list`), and take the `@` and the

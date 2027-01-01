@@ -20,6 +20,13 @@ extension EditorPins {
         var held: Set<Pin.ID> = []
         /// How far the teardrops' light has gone out.
         var out: CGFloat = 0
+        /// The share of their size the corner handles have.
+        var handleSize: CGFloat = 1
+        /// Whether the corner under the teardrop's tip has one too.
+        var tipHasHandle = false
+        var handleGlow: CGFloat = 1
+        /// How far the areas' outlines are lifted over their height at rest, and lit up, 0 to 1.
+        var lift: CGFloat = 0, lit: CGFloat = 0
 
         /// A selected pin has a ring, unless its box's corner handles already say it is selected.
         func showsRing(round id: Pin.ID) -> Bool { selected.contains(id) && !handles.contains { $0.pin.id == id } }

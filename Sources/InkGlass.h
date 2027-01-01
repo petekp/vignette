@@ -12,6 +12,7 @@ struct GlassBody {
     float depth;    // how far in from its edge the pixel is, px, below 0 outside
     float2 middle;  // px
     float first;    // how much of the place belongs to the first of the bodies that melt together, 0 to 1
+    float2 out;     // the way out of the box a rod goes round
 };
 
 /// The colours of one tint over what it lies on. `GlassPaint` in GlassLook.swift works them out, in the same order.
@@ -158,7 +159,7 @@ static float4 glass(GlassBody at, GlassState is, float held, float2 pixel, float
     float4 under = float4(paint.contact.rgb, 1) * touch + float4(paint.shadow.rgb, 1) * shade * (1 - touch);
     float spill = 0.30 * exp(-beyond / (2.4 * spread)) + (is.isRod ? 0.09 : 0.13) * exp(-beyond / (6 * spread));
     // Where the light goes round, the rim is dark but for it, and it is brighter than a rim at rest.
-    spill *= mix(1.0, look.onlyLight > 0 ? mix(2.1, 3.2, lightPage) : 0.01, is.works) * (1 + 1.2 * is.full);
+    spill *= mix(1.0, look.onlyLight > 0 ? mix(2.1, 3.2, lightPage) : 0.01, is.works) * (1 + (is.isRod ? 0.0 : 1.2) * is.full);
     float glow = is.glow * look.light;
     spill = (1 - exp(-spill * glow * 1.25 / spread)) * (1 - smoothstep(0.45, 1.0, beyond / (look.reach * spread)));
     float4 thrown = paint.thrown * spill;
@@ -184,6 +185,13 @@ static float4 glass(GlassBody at, GlassState is, float held, float2 pixel, float
     give *= glow * (1 - 0.65 * thick);
     float much = min(most(give), 1.0);
     float3 on = encoded(shown(give));
+    if (is.isRod && is.full > 0) {
+        // Full of light, a rod is one strong, even line. A dark page hides most of a shadow, so there the sides that face the light
+        // turn paler as it rises.
+        float faces = clamp(1.25 * dot(at.out, normalize(lightSlope)), 0.0, 1.0) * clamp((is.height - 2) / 8, 0.0, 1.0) * darkPage;
+        on = mix(on, encoded(mix(emit * 0.82 + 0.06, pale, 0.42 * faces)), is.full);
+        much = mix(much, 1.0, is.full);
+    }
     if (look.onlyLight > 0) return float4(on, 1) * much * cover + around * (1 - cover);
 
     // The glass takes away most under the number, and least at its thin edge.

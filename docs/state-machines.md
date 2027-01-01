@@ -148,6 +148,7 @@ This file is the index. Each file below is under `docs/state-machines/`; the tab
 | LiveInk inking lifecycle | `LiveInk` | [live-ink-inking](state-machines/live-ink-inking.md) |
 | LivePinPress, one press on the live screen | `LivePinPress`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | LiveVeil, the dimming round the boxes a person draws | `LiveVeil`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
+| LiveBoxHand, a comment's box selected and dragged | `LiveBoxHand`, `LiveBoxTap`, `LiveInk` | [live-ink-boxes](state-machines/live-ink-boxes.md) |
 | LivePins, the unsent and sent pins and the field's | `LivePins`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | LiveCommentHistory, the changes Undo takes back | `LiveCommentHistory`, `LiveInk` | [live-ink-pins](state-machines/live-ink-pins.md) |
 | PinHandOff, a pin going from a surface to its window | `LiveInk`, `LiveMarksLayer` | [live-ink-pins](state-machines/live-ink-pins.md) |

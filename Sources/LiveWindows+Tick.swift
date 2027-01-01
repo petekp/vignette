@@ -69,13 +69,13 @@ extension LiveWindows {
         }
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         nonisolated(unsafe) let box = observer
-        window.queue.async {
+        window.queue.async { [weak self] in
             guard let app = WindowAccessibility.app(pid) else { return }
             let elements = (WindowAccessibility.attribute(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
             guard let element = elements.first(where: { WindowAccessibility.windowID($0) == id }) else { return }
-            for name in [kAXMovedNotification, kAXResizedNotification] {
-                AXObserverAddNotification(box, element, name as CFString, refcon)
-            }
+            let added = [kAXMovedNotification, kAXResizedNotification].map { AXObserverAddNotification(box, element, $0 as CFString, refcon) }
+            let owner = self
+            DispatchQueue.main.async { MainActor.assumeIsolated { owner?.windows[id]?.tellsOfMoves = added.allSatisfy { [.success, .notificationAlreadyRegistered].contains($0) } } }
             for name in [kAXWindowCreatedNotification, kAXSheetCreatedNotification] {
                 AXObserverAddNotification(box, app, name as CFString, refcon)
             }
@@ -184,6 +184,8 @@ extension LiveWindows {
     /// The least time between two looks at rest. A display link asked for ten ticks a second gives some of them up to
     /// 20 ms early, and waiting a whole tenth of a second would skip those and look only every 0.2 s.
     static let leastRest: CFTimeInterval = 0.08
+    /// How long a popover that went along with a moving box has stood still before a look at rest.
+    static let noteRest: CFTimeInterval = 0.05
 
     /// The windows on the screen. A tick reads them once, and again after it ordered an overlay (`orderChanged`).
     func windowList() -> [[String: Any]] {
@@ -211,9 +213,17 @@ extension LiveWindows {
         // At rest the windows are looked at ten times a second, which still catches one moved by a
         // script or another app.
         guard active || now - lastIdleTick >= Self.leastRest else { return }
+        // macOS has a read of the window list wait until the last move of a popover's window is on the screen, up to a whole
+        // refresh. A read on another thread can hold the main one up for half a second.
+        guard active || now - noteMovedAt >= Self.noteRest || !windows.values.allSatisfy(\.tellsOfMoves) else { return }
         lastIdleTick = now
         self.link?.rate = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
         guard !hasJustPlaced else { return hasJustPlaced = false }
+        look(at: now)
+    }
+
+    /// Looks where the windows are, and which of them cover the marks.
+    func look(at now: CFTimeInterval = CACurrentMediaTime()) {
         isTicking = true
         defer {
             isTicking = false
@@ -230,6 +240,7 @@ extension LiveWindows {
         let closed = windows.values.filter { !seen.contains($0.id) }
         for window in closed {
             windows[window.id] = nil
+            covered.subtract(window.pins.map(\.mark.id))
             Log.write("[live-ink] window=\(window.id) closed marks=\(window.pins.count)")
         }
         let gone = closed.flatMap { window in
