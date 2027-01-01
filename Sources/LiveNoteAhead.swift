@@ -9,6 +9,7 @@ enum NoteAhead {
     private static var ready: Field?
     private static let refill: TimeInterval = 1
     private static var refilling: Timer?
+    private static weak var taken: HangingPopover?
     private static var showing: Timer?
     /// The soonest into a hold that the field is shown, so a chord on its way to a shortcut, or to a quick press, makes no window.
     static let earliest: TimeInterval = 0.15
@@ -35,14 +36,20 @@ enum NoteAhead {
         return field
     }
 
-    /// The field made ahead, or a new one. The next follows once this one has opened, and no key was typed in it for `refill`.
-    static func take() -> Field {
-        defer {
-            refilling?.invalidate()
-            refilling = Timer.scheduledTimer(withTimeInterval: refill, repeats: false) { _ in MainActor.assumeIsolated(makeReady) }
+    private static func refillLater() {
+        refilling?.invalidate()
+        refilling = Timer.scheduledTimer(withTimeInterval: refill, repeats: false) { _ in
+            MainActor.assumeIsolated { taken?.isSliding == true ? refillLater() : makeReady() }
         }
+    }
+
+    /// The field made ahead, or a new one. The next follows once this one has opened and is not sliding, and no key was typed
+    /// in it for `refill`.
+    static func take() -> Field {
+        defer { refillLater() }
         let field = ready ?? make()
         ready = nil
+        taken = field.hanging
         field.hanging.panel.takesKeys = true
         return field
     }

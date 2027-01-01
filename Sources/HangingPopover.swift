@@ -55,7 +55,7 @@ final class HangingPopover {
     /// The size of its body, which `width` and `height` are on their way to.
     private(set) var size: CGSize = .zero
     private lazy var width = Tween(initial: 0) { [weak self] _ in self?.applySize() }
-    private lazy var height = Tween(initial: 0) { [weak self] _ in self?.applySize() }
+    private lazy var height = Tween(initial: 0, file: "LiveNoteContent", function: "fit") { [weak self] _ in self?.applySize() }
     /// What its content has room for while the body changes size.
     private var contentRoom: CGSize = .zero
     /// It has a new size to grow to, and its first step comes with the next refresh.

@@ -19,6 +19,8 @@ A pin's popover in the annotator (`PinPopoverPanel`, `PinPopoverWindow`) and a l
   moment it is shown (`PopoverPanel.spare`), so a letter that starts a new line never resizes it: macOS takes about 6 ms to
   resize glass. A live comment's has room on every side of its marker (`hasRoomOnEverySide`), since it is made and shown out of
   sight before its marker's place is known.
+- The log counts the frames of a live comment that grows by a line as `LiveNoteContent.fit`, and those of every opening and
+  closing as `HangingPopover.motion`. The first has kept its name since a system popover held the field, so old logs compare.
 - The panel has no window shadow. macOS casts that from all the window draws, the soft shadow of Liquid Glass included, and so drew
   a dark line some 10 pt below a tall popover. `PopoverShadow` casts one from the outline, outside it only.
 - `PopoverLight` brings the marker's colour out along the edge, bright as the popover opens and faint once it is still. It keeps the
