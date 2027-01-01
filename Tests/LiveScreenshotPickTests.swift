@@ -7,7 +7,7 @@ final class LiveScreenshotPickTests: XCTestCase {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let surface = LiveInkOverlay(screen: screen, display: CGMainDisplayID())
         let veil = LiveVeilPanel(screen: screen)
-        let overlay = WindowOverlay(target: 1)
+        let overlay = WindowOverlay()
         defer { [surface, veil, overlay].forEach { $0.close() } }
         for window in [surface, veil, overlay] {
             XCTAssertTrue(window.isPassedOverInWindowScreenshots, "\(type(of: window))")

@@ -47,8 +47,8 @@ extension LiveWindows {
     /// frame, so not while the button is down.
     func floatIfClear(_ window: Tracked, now: CFTimeInterval) {
         guard window.host == nil, window.lift == nil, !buttonDown, now >= floatsFrom else { return }
-        let above = WindowList.ids(above: window.id)
-        guard Self.windows(WindowList.describe(above), covering: window.reach).isEmpty else { return }
+        let infos = WindowList.above(window.id, in: windowList()), above = infos.compactMap(WindowList.id)
+        guard Self.windows(infos, covering: window.reach).isEmpty else { return }
         // Its marks stay behind a popover that hangs over them from a window in front.
         let inFront = Set(windows.values.filter { $0.lift != nil && above.contains($0.id) }.map { CGWindowID($0.overlay.windowNumber) })
         lift([window], .clear, behind: above.last(where: inFront.contains))
@@ -87,8 +87,9 @@ extension LiveWindows {
 
     /// Raises the overlays that hold `pin` or one of `others` in front of the veil's panel, so their marks and the
     /// comment field are not dimmed. One with a mark that another window covers stays down, since that mark would show
-    /// through the window. `pin` itself does not count: the person has just drawn it over whatever is there.
-    func riseOverVeil(_ pin: Mark.ID, and others: Set<Mark.ID>) {
+    /// through the window. `pin` itself does not count: the person has just drawn it over whatever is there. `list` is
+    /// the window list.
+    func riseOverVeil(_ pin: Mark.ID, and others: Set<Mark.ID>, among list: [[String: Any]] = WindowList.onScreen()) {
         let began = CACurrentMediaTime()
         for window in windows.values where window.onScreen {
             // On one of Vignette's floating windows the overlay is over the veil as it is.
@@ -97,7 +98,7 @@ extension LiveWindows {
             let wasOver = window.isOverVeil
             guard holdsPin || wasOver || window.pins.contains(where: { others.contains($0.mark.id) }) else { continue }
             if holdsPin || !wasOver {
-                let above = WindowList.describe(WindowList.ids(above: window.id))
+                let above = WindowList.above(window.id, in: list)
                 guard wasOver || Self.windows(above, covering: window.extents { $0 != pin }).isEmpty else {
                     Log.write("[live-ink] window=\(window.id) stays under the veil: a window covers one of its marks")
                     continue
@@ -109,6 +110,7 @@ extension LiveWindows {
             window.overlay.level = Lift.level
             // One at the level already may be under the panel: its app came forward, or the panel is new.
             window.overlay.orderFrontRegardless()
+            orderChanged()
             guard !wasOver else { continue }
             Log.write("[live-ink] window=\(window.id) over the veil in=\(Int((CACurrentMediaTime() - began) * 1_000_000))us")
         }
@@ -127,6 +129,7 @@ extension LiveWindows {
         let isOnScreen = WindowList.describe([window.id]).first?[kCGWindowIsOnscreen as String] as? Bool == true
         window.lift = nil
         window.overlay.level = window.host?.level ?? .normal
+        orderChanged()
         if isOnScreen { orderAbove(window) }
     }
 
@@ -139,7 +142,7 @@ extension LiveWindows {
     var backmostOverVeil: CGWindowID? {
         let raised = windows.values.filter(\.isOverVeil).map { CGWindowID($0.overlay.windowNumber) }
         guard raised.count > 1 else { return raised.first }
-        return raised.map { (id: $0, above: WindowList.ids(above: $0).count) }.max { $0.above < $1.above }?.id
+        return windowList().compactMap(WindowList.id).last(where: raised.contains)
     }
 
     /// The ordinary windows in `windows`, the window list's entries, that cover part of one of `extents`. Of Vignette's
@@ -166,9 +169,9 @@ extension LiveWindows.Tracked {
         if case .overVeil = lift?.cause { true } else { false }
     }
 
-    /// The overlay and the popovers hung from it, in global top-left points.
+    /// The overlay and the popovers hung from it, in global top-left points. A popover's panel is clear far past its body.
     var reach: [CGRect] {
-        ([overlay] + (overlay.childWindows ?? [])).map { StateReport.flipped($0.frame) }
+        ([overlay] + (overlay.childWindows ?? [])).map { StateReport.flipped(($0 as? PopoverPanel)?.bodyOnScreen ?? $0.frame) }
     }
 
     /// Where its marks that show are drawn, in global top-left points.

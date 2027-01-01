@@ -5,7 +5,9 @@ import AppKit
 @MainActor
 final class FocusReturn {
     static let shared = FocusReturn()
-    private(set) var previousApp: NSRunningApplication?
+    private(set) var previousApp: NSRunningApplication? { didSet { previousAppID = previousApp?.processIdentifier } }
+    /// Kept, since asking an app for it can wait on macOS for most of a millisecond.
+    private(set) var previousAppID: pid_t?
     /// When `previousApp` last became the active app, for the hand-back's log line. Nil for the app
     /// that was in front when Vignette launched.
     private(set) var previousAppSince: Date?
@@ -34,6 +36,7 @@ final class FocusReturn {
 
     private init() {
         previousApp = NSWorkspace.shared.frontmostApplication
+        previousAppID = previousApp?.processIdentifier
         observer = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in

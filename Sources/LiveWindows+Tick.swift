@@ -142,7 +142,9 @@ extension LiveWindows {
             if let backmost { window.overlay.order(.below, relativeTo: Int(backmost)) }
             window.lift = Lift(cause: cause, since: now)
         }
-        if !raised.isEmpty { onLifted?() }
+        guard !raised.isEmpty else { return }
+        orderChanged()
+        onLifted?()
     }
 
     /// ⌘M: the frontmost app's front window goes to the Dock, and its marks fade at once rather than
@@ -184,6 +186,16 @@ extension LiveWindows {
     /// 20 ms early, and waiting a whole tenth of a second would skip those and look only every 0.2 s.
     static let leastRest: CFTimeInterval = 0.08
 
+    /// The windows on the screen. A tick reads them once, and again after it ordered an overlay (`orderChanged`).
+    func windowList() -> [[String: Any]] {
+        if let tickList { return tickList }
+        let list = WindowList.onScreen()
+        if isTicking { tickList = list }
+        return list
+    }
+
+    func orderChanged() { tickList = nil }
+
     @objc private func tick(_ link: CADisplayLink) {
         let now = CACurrentMediaTime()
         // The release of a press that takes the keys from a comment is often not heard.
@@ -202,10 +214,19 @@ extension LiveWindows {
         guard active || now - lastIdleTick >= Self.leastRest else { return }
         lastIdleTick = now
         link.preferredFrameRateRange = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
-        let infos = WindowList.describe(Array(windows.keys))
+        let isRead = active && hasJustPlaced
+        hasJustPlaced = false
+        guard !isRead else { return }
+        isTicking = true
+        defer {
+            isTicking = false
+            tickList = nil
+        }
+        let shown = windowList().filter { WindowList.id($0).map { windows[$0] != nil } == true }
+        let away = Set(windows.keys).subtracting(shown.compactMap(WindowList.id))
         var seen = Set<CGWindowID>()
-        for info in infos {
-            guard let id = info[kCGWindowNumber as String] as? CGWindowID, let window = windows[id] else { continue }
+        for info in shown + WindowList.describe(Array(away)) {
+            guard let id = WindowList.id(info), let window = windows[id] else { continue }
             seen.insert(id)
             update(window, info: info, now: now)
         }
@@ -223,6 +244,7 @@ extension LiveWindows {
         }
         // After `onGone`, which may hang the note elsewhere: an overlay that closes takes a note hung from it along.
         closed.forEach { $0.overlay.close() }
+        if !closed.isEmpty { orderChanged() }
         if now - lastCoverLook >= Self.coverLook { lookForCovered() }
         if windows.isEmpty { stop() }
     }
@@ -245,7 +267,10 @@ extension LiveWindows {
                 if window.isOverVeil { sink(window) }
                 window.lift = nil
                 // A child is ordered out with its window, and back in with it.
-                if window.overlay.parent == nil { window.overlay.orderOut(nil) }
+                if window.overlay.parent == nil {
+                    window.overlay.orderOut(nil)
+                    orderChanged()
+                }
             }
             Log.write("[live-ink] window=\(window.id) \(onScreen ? "back" : "away")")
         }
@@ -281,12 +306,11 @@ extension LiveWindows {
     func keepInPlace(_ window: Tracked, now: CFTimeInterval) {
         // AppKit keeps a child above its window. Over the veil the overlay is no child.
         guard window.host == nil || window.isOverVeil else { return }
-        let above = WindowList.ids(above: window.id)
         let mine = CGWindowID(window.overlay.windowNumber)
-        let listed = WindowList.describe(above + [window.id])
+        let list = windowList()
         // A sheet that closed since this tick began. Every window is over it then.
-        guard listed.contains(where: { $0[kCGWindowNumber as String] as? CGWindowID == window.id && $0[kCGWindowIsOnscreen as String] as? Bool == true }) else { return }
-        let infos = listed.filter { $0[kCGWindowNumber as String] as? CGWindowID != window.id }
+        guard list.contains(where: { WindowList.id($0) == window.id }) else { return }
+        let infos = WindowList.above(window.id, in: list), above = infos.compactMap(WindowList.id)
         giveWay(window, above: above, infos: infos, now: now)
         if let lift = window.lift {
             // Vignette's own panels at the normal level, such as the answer's dismiss button, are not
@@ -324,6 +348,7 @@ extension LiveWindows {
         }
         if !inPlace {
             window.overlay.order(.above, relativeTo: Int(window.id))
+            orderChanged()
             window.reorders += 1
             giveWay(window, now: now, wasBehind: !above.contains(mine))
         }

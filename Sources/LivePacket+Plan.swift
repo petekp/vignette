@@ -153,15 +153,8 @@ extension LivePacket {
     }
 
     /// The app windows on the screen, front to back, but Vignette's, the Dock's, the menu bar's and
-    /// its items', macOS's own prompts, and the window server's own windows.
-    @MainActor
-    static func listedWindows() -> [Listed] {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return listed(windows, own: ProcessInfo.processInfo.processIdentifier)
-    }
-
-    /// `listedWindows()` from `windows`, the window list's entries front to back.
-    static func listed(_ windows: [[String: Any]], own: pid_t) -> [Listed] {
+    /// its items', macOS's own prompts, and the window server's own windows. `windows` are the window list's entries.
+    static func listed(_ windows: [[String: Any]], own: pid_t = ProcessInfo.processInfo.processIdentifier) -> [Listed] {
         windows.filter { !SystemPrompts.isPrompt($0) && !isWindowServers($0) }.compactMap { info in
             guard let id = info[kCGWindowNumber as String] as? CGWindowID,
                   let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own,

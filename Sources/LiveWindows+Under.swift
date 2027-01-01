@@ -12,23 +12,58 @@ extension LiveWindows {
         var onScreen = true
     }
 
+    /// The window under `point` in `windows`, the window list's entries, when it is one marks can be pinned to.
+    func target(under point: CGPoint, among windows: [[String: Any]] = WindowList.onScreen()) -> Target? {
+        Self.window(under: point, among: windows)
+    }
+
+    /// The window `id`, while it has marks or is on screen.
+    func target(id: CGWindowID) -> Target? { existing(id: id).flatMap { windows[id] != nil || $0.onScreen ? $0 : nil } }
+
+    /// The window `id` until it closes, out of sight too.
+    func existing(id: CGWindowID) -> Target? {
+        if let window = windows[id] { return Target(id: id, pid: window.pid, app: window.app, frame: window.frame, onScreen: window.onScreen) }
+        guard let info = WindowList.describe([id]).first, let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+              let frame = WindowList.bounds(info) else { return nil }
+        return Target(id: id, pid: pid, app: info[kCGWindowOwnerName as String] as? String, frame: frame,
+                      onScreen: info[kCGWindowIsOnscreen as String] as? Bool ?? false)
+    }
+
+    /// Makes an overlay ahead for the next window that gets a mark, if `isWanted` once `wait` has passed.
+    func readySpare(after wait: TimeInterval, if isWanted: @escaping @MainActor () -> Bool) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.spare == nil, isWanted() else { return }
+                self.spare = WindowOverlay()
+            }
+        }
+    }
+
+    func takeSpare() -> WindowOverlay {
+        defer { spare = nil }
+        return spare ?? WindowOverlay()
+    }
+
+    func dropSpare() {
+        spare?.close()
+        spare = nil
+    }
+
     /// The topmost window under `point`, in global top-left points, below the Dock, whose window
     /// covers the screen. Of Vignette's windows, only its titled ones count (`titledWindows`). With
     /// `ordinary`, nil unless it is an app's ordinary window, or one of Vignette's titled windows at
     /// most at the floating level: a panel or an alert over one comes and goes, so marks never
     /// go on it.
-    static func window(under point: CGPoint, ordinary: Bool = true) -> Target? {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return window(under: point, in: windows, own: ProcessInfo.processInfo.processIdentifier,
-                      ownTitled: Set(titledWindows().map { CGWindowID($0.windowNumber) }), ordinary: ordinary)
+    static func window(under point: CGPoint, ordinary: Bool = true, among windows: [[String: Any]] = WindowList.onScreen()) -> Target? {
+        window(under: point, in: windows, own: ProcessInfo.processInfo.processIdentifier,
+               ownTitled: Set(titledWindows().map { CGWindowID($0.windowNumber) }), ordinary: ordinary)
     }
 
     /// The windows whose marks show at `point`, in global top-left points: the topmost window there and
     /// those in front of it, since a teardrop can hang past its window's edge.
     static func windows(showingAt point: CGPoint) -> Set<CGWindowID> {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return Self.windows(showingAt: point, in: windows, own: ProcessInfo.processInfo.processIdentifier,
-                            ownTitled: Set(titledWindows().map { CGWindowID($0.windowNumber) }))
+        windows(showingAt: point, in: WindowList.onScreen(), own: ProcessInfo.processInfo.processIdentifier,
+                ownTitled: Set(titledWindows().map { CGWindowID($0.windowNumber) }))
     }
 
     /// Vignette's titled windows on the screen: Settings, setup, the tweaks and the labs, and an alert.

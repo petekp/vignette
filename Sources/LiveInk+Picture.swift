@@ -8,7 +8,7 @@ extension LiveInk {
         let asked = about.filter { $0.kind != .text }.compactMap { mark in
             mark.askedExtent().map { LivePacket.Asked(id: mark.id, box: $0, window: window(of: mark.id)) }
         }
-        return LivePacket.plan(for: asked, windows: LivePacket.listedWindows(), screens: StateReport.screenFrames)
+        return LivePacket.plan(for: asked, windows: LivePacket.listed(windowList), screens: StateReport.screenFrames)
     }
 
     func inkWindows(of marks: [Mark]) -> [Mark.ID: CGWindowID] {

@@ -77,15 +77,19 @@ final class PinHandOff: NSObject {
 }
 
 /// Draws the pins held back while another layer shows them, one a refresh in number order: five drawn in one step miss a frame.
+/// The first waits for the refreshes in which a comment's field opens, since those have no time to spare.
 @MainActor
 final class HeldPins {
     static let shared = HeldPins()
 
+    private static let busyRefreshes = 2
     private var waiting: [(pin: Mark.ID, number: Int, layer: LiveMarksLayer)] = []
+    private var busyLeft = 0
 
     private init() {}
 
     func add(_ pin: Mark.ID, number: Int, on layer: LiveMarksLayer) {
+        if waiting.isEmpty { busyLeft = Self.busyRefreshes }
         waiting.insert((pin, number, layer), at: waiting.firstIndex { $0.number > number } ?? waiting.endIndex)
         InkClock.shared.onTick(self) { [weak self] _ in self?.drawNext() }
     }
@@ -93,6 +97,10 @@ final class HeldPins {
     func isWaiting(_ pin: Mark.ID) -> Bool { waiting.contains { $0.pin == pin } }
 
     private func drawNext() {
+        guard busyLeft == 0 else {
+            busyLeft -= 1
+            return
+        }
         while !waiting.isEmpty {
             let next = waiting.removeFirst()
             if next.layer.drawHeldBack(next.pin) { break }

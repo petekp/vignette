@@ -185,7 +185,7 @@ Started by `placePin` for an area the drag drew, and by `pinOverMenus`. Only the
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| none | `handOff` | handing off | the surface keeps its level, its drawing goes under its other marks; the overlay's is `allButClear`, and `HeldPins` draws it, one pin a refresh in number order |
+| none | `handOff` | handing off | the surface keeps its level, its drawing goes under its other marks; the overlay's is `allButClear`, and from the third refresh `HeldPins` draws it, one pin a refresh in number order |
 | handing off | a refresh | handing off | the surface's drawing moves with the window |
 | handing off | the window moves before the seventh step | handing off | the surface's drawing is whole, the overlay's `allButClear`, and the six refreshes begin again |
 | handing off | the window moves from the seventh step on | handing off | the overlay's drawing is whole, the surface's clear |
