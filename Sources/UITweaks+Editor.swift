@@ -54,8 +54,9 @@ extension UITweaks {
         var pinPopoverSpacing = 12.0
         var pinPopoverArrow = 11.0       // how far its arrow reaches; its foot is as wide as a system popover's for that
         var pinPopoverCorner = 22.0
-        var pinPopoverOpenDuration = 0.2 // seconds it takes to open or close; half of it to go before it changes sides
-        var pinPopoverOpenFrom = 0.96    // the share of its size it opens from, about its arrow's tip
+        var popoverLength = 2.0          // how long a comment's popover takes to grow out of its marker and back, a multiple; 0 only fades it
+        var popoverThickness = 0.7       // how gel-like it is on its way: how far its far edge stretches and its shoulders lag
+        var popoverBounce = 0.7          // how far it swings past its shape as it opens
         var pinListImageSize = 18.0
         var pinListTitleWidth = 320.0
         var pinPostSize = 24.0

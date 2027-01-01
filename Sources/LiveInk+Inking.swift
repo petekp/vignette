@@ -63,6 +63,7 @@ extension LiveInk {
             MainActor.assumeIsolated {
                 self?.showCursorForChord()
                 self?.showNoteAhead(since: began)
+                self?.readyOverlay(after: 0.1)
             }
         }
         Log.write("[live-ink] inking")
@@ -75,6 +76,12 @@ extension LiveInk {
             guard let self, isInking, note == nil, press == nil, menusWaiting == nil else { return nil }
             return inking.first?.overlay.marks.host
         }
+    }
+
+    /// Makes the overlay of the next window that gets a mark, unless a press or the end of the hold comes first. The wait
+    /// keeps it clear of what else draws then, since making one takes about 3 ms.
+    func readyOverlay(after wait: TimeInterval) {
+        windows.readySpare(after: wait) { [weak self, hold = inkings] in self.map { $0.isInking && $0.inkings == hold && $0.press == nil } ?? false }
     }
 
     /// The area under way goes. With `keepingInkAboveMenus`, pins placed over a menu stay above it, on
@@ -93,6 +100,7 @@ extension LiveInk {
         inking.forEach { $0.overlay.setInking(false) }
         stopTap()
         NoteAhead.hide()
+        windows.dropSpare()
         veil.letGo()
         let raised = inking
         inking = []

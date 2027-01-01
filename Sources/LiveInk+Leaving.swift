@@ -17,6 +17,8 @@ extension LiveInk {
         let ready = pins.isEmpty ? nil : standingBy
         if ready != nil { standingBy = nil }
         outgoing[id] = Outgoing(request: ready?.request ?? ReplyProtocol.newID(), pins: pins)
+        // Out of the pins' way before they fly.
+        if !pins.isEmpty, Settings.shared.motionScale > 0 { handing[id]?.close(pace: PopoverMotion.leavingPace) }
     }
 
     /// The copies of the pins the person has not sent yet, drawn while the field is open, so the pins can leave right after Return.

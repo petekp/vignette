@@ -118,7 +118,7 @@ final class InkDemoPlayer: ObservableObject {
     private func clear() {
         comment = nil
         stage.marks.show([], markStyle: Self.markStyle(), textStyle: Settings.shared.data.ui.textStyle, drawingOn: [], pulsing: [])
-        field.layer.opacity = 0
+        field.hide()
         veil.clear()
         card.clear()
         keys.set(chord: [], enter: false, animated: false)
@@ -270,10 +270,10 @@ final class InkDemoPlayer: ObservableObject {
 
     private func showField(_ moment: InkDemoScript.Moment, times: InkDemoScript.Times, index: Int, reduceMotion: Bool) {
         let u = moment.time
-        // The field leaves as the request is stored, as a sent note does (`LiveMarksLayer.popoverLeave`).
-        let leave = reduceMotion ? LiveMarksLayer.doneFade : LiveMarksLayer.doneAway
-        guard u >= times.open, u < times.card + leave, let pin = comment?.mark?.livePin else {
-            field.layer.opacity = 0
+        // The field closes at Return, before its pin flies, as a sent note does (`LiveInk.prepareToLeave`).
+        let pace = reduceMotion ? 1 : PopoverMotion.leavingPace
+        guard u >= times.open, u < times.send + PopoverMotion.closeTime * pace, let pin = comment?.mark?.livePin else {
+            field.hide()
             return
         }
         let place = Self.fieldPlace(for: pin, markStyle: Self.markStyle(), page: page)
@@ -282,10 +282,8 @@ final class InkDemoPlayer: ObservableObject {
         let typed = InkDemoScript.typed(moment)
         // A pin with no area blooms out of its tip as the field opens: the field waits until it is half grown.
         let opening = times.open + (pin.area == nil ? Settings.shared.motionUI.pinBloomDuration / 2 : 0)
-        let state = InkDemoField.State(words: String(words.prefix(typed)), open: InkDemoScript.clamp((u - opening) / 0.18),
-                                       leaving: InkDemoScript.clamp((u - times.card) / leave),
-                                       settled: InkDemoScript.smooth(times.send, times.send + 0.2, u), thinking: u >= times.send,
-                                       time: u, typing: typed > 0 && typed < words.count)
+        let shares = u < times.send ? PopoverMotion.shares(open: true, after: u - opening) : PopoverMotion.shares(open: false, after: u - times.send, pace: pace)
+        let state = InkDemoField.State(words: String(words.prefix(typed)), shares: shares, time: u, typing: typed > 0 && typed < words.count)
         field.show(state, dark: dark, motion: !reduceMotion)
     }
 
@@ -304,14 +302,14 @@ final class InkDemoPlayer: ObservableObject {
     static func fieldPlace(for pin: LivePin, markStyle: MarkStyle, page: CGRect) -> FieldPlace {
         let standOff = LiveAnswerLayout.standOff * pinScale
         let at = pin.square(markStyle.pin).insetBy(dx: -standOff, dy: -standOff)
-        let size = InkDemoField.size, arrow = InkDemoField.arrow, room = page.insetBy(dx: 6, dy: 6)
+        let size = InkDemoField.size, away = InkDemoField.away, room = page.insetBy(dx: 6, dy: 6)
         let own = pin.area?.insetBy(dx: -4 * pinScale, dy: -4 * pinScale)
         let places = [PopoverPlace.Edge.right, .left, .above, .below].map { edge -> FieldPlace in
             var origin = switch edge {
-            case .right: CGPoint(x: at.maxX + arrow, y: at.midY - size.height / 2)
-            case .left: CGPoint(x: at.minX - arrow - size.width, y: at.midY - size.height / 2)
-            case .above: CGPoint(x: at.midX - size.width / 2, y: at.minY - arrow - size.height)
-            case .below: CGPoint(x: at.midX - size.width / 2, y: at.maxY + arrow)
+            case .right: CGPoint(x: at.maxX + away, y: at.midY - size.height / 2)
+            case .left: CGPoint(x: at.minX - away - size.width, y: at.midY - size.height / 2)
+            case .above: CGPoint(x: at.midX - size.width / 2, y: at.minY - away - size.height)
+            case .below: CGPoint(x: at.midX - size.width / 2, y: at.maxY + away)
             }
             origin = CGPoint(x: origin.x.rounded(), y: origin.y.rounded())
             if edge == .right || edge == .left {

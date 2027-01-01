@@ -29,6 +29,19 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   corners. A menu is over the overlay by its level and needs no cut. A cut counts as a window over the marks, so an
   unsent pin wholly under a sheet waits as it does under any window. Vignette's own windows are left as they were:
   the overlay on one of them is its child.
+- The window list is read once as a pin is placed, as the button comes up, and every step of the placing uses that list
+  (`LiveInk.windowList`). It is never the list from the press: a window may have moved, closed or opened a menu since. A
+  tick of `LiveWindows` reads it once too, and again after it orders an overlay, so each place there that orders one calls
+  `orderChanged`. The first tick after a placing reads nothing (`hasJustPlaced`): a read then waits about 2 ms for the
+  window server to order the overlay that the placing just ordered. At rest the look after it comes a tenth of a second later. A read takes about 1 ms of the 8.3 a refresh has, and more with many windows open.
+  One read in an opening waited 14 ms. So `LiveWindows` starts at rest, and reads at every refresh only while something may move a
+  window or its marks wait for it: the mouse button, from the press to 0.6 s after the release; a key with Command, or one that
+  may close what the marks are cut out under; an app that comes forward or gets the keys back; a move, a new size or a new
+  window that Accessibility tells of; a window that changes size, or has just come back on the screen; and an overlay of one of
+  Vignette's own windows while it is over the veil. Raising `activeUntil` gives the link the display's rate at once.
+- A hold makes one overlay ahead, 0.1 s after its cursor shows, and the next 0.7 s after a mark took that one, since making
+  one takes about 3 ms (`LiveInk.readyOverlay`). Made as the button goes down, it held up the frames of the press. It
+  belongs to no window until a mark lands on one. The end of the hold closes one that no mark took.
 - An overlay joins no other Space, so macOS keeps it where it was put up; it is closed, never
   ordered out, since ordered in again it would come up on the active Space. A surface exists while
   it has marks or hands one to its window, and the active Space's while the chord is held, so an idle live ink puts no
@@ -122,7 +135,7 @@ The overlays that hold the pins on each screen and Space, the marks on windows, 
   frame in 27 of 32 releases on a window with no mark, and in 5 of 18 on one with pins (filmed at 60 Hz,
   2026-12-25). So the surface keeps its drawing, and the overlay draws its own at an opacity too low to see.
   Several pins drawn for the first time in one refresh miss a frame, so `HeldPins` draws one a refresh, in number
-  order, and each pin's hand-off waits for its own. Pins that Don't send puts back come the same way, under their copies.
+  order, from the third refresh on, since a comment's field opens in the first two. Each pin's hand-off waits for its own. Pins that Don't send puts back come the same way, under their copies.
   Pins that stay on the screen when their window closes have no copy to wait under, so they are drawn at once.
   Six refreshes later, and once the marker has stopped growing, the two cross in twelve steps, one a refresh
   (`PinCrossing`, with the strengths of `CopyCrossing`). Swapped in one refresh, the pin was missing for a frame in 20 of 108 releases, 19 of them

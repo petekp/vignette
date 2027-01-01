@@ -76,22 +76,22 @@ final class PinPopoverPlaceTests: XCTestCase {
         for side in Place.Side.allCases {
             let body = CGSize(width: 340, height: 160), length = side.isBeside ? body.height : body.width
             for along in [18, 24, length / 2, length - 18] as [CGFloat] {
-                let outline = PinPopoverOutline(side: side, body: body, along: along, arrow: 11, corner: 18), named = "\(side) \(along)"
-                let box = outline.path.boundingBoxOfPath, size = outline.panelSize
+                let outline = PopoverOutline(side: side, body: body, along: along, arrow: 11, corner: 18), named = "\(side) \(along)"
+                let path = outline.path(), box = path.boundingBoxOfPath, size = outline.size
                 XCTAssertEqual(box.minX, 0, accuracy: 0.01, named)
                 XCTAssertEqual(box.minY, 0, accuracy: 0.01, named)
                 XCTAssertEqual(box.maxX, size.width, accuracy: 0.01, named)
                 XCTAssertEqual(box.maxY, size.height, accuracy: 0.01, named)
                 let tip = CGPoint(x: 700, y: 500), frame = outline.frame(tip: tip)
-                let inPanel = CGPoint(x: tip.x - frame.minX, y: frame.maxY - tip.y)
+                let inPanel = CGPoint(x: tip.x - frame.minX, y: tip.y - frame.minY)
                 let inward: CGVector = switch side {
                 case .right: CGVector(dx: 1, dy: 0)
                 case .left: CGVector(dx: -1, dy: 0)
                 case .under: CGVector(dx: 0, dy: 1)
                 case .over: CGVector(dx: 0, dy: -1)
                 }
-                XCTAssertTrue(outline.path.contains(CGPoint(x: inPanel.x + inward.dx, y: inPanel.y + inward.dy)), named)
-                XCTAssertFalse(outline.path.contains(CGPoint(x: inPanel.x - inward.dx, y: inPanel.y - inward.dy)), named)
+                XCTAssertTrue(path.contains(CGPoint(x: inPanel.x + inward.dx, y: inPanel.y + inward.dy)), named)
+                XCTAssertFalse(path.contains(CGPoint(x: inPanel.x - inward.dx, y: inPanel.y - inward.dy)), named)
             }
         }
     }

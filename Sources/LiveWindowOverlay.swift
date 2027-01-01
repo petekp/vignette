@@ -14,7 +14,7 @@ final class WindowOverlay: NSPanel {
     /// The cuts in the overlay, and its size.
     private var cut: (frames: [CGRect], size: CGSize) = ([], .zero)
 
-    init(target: CGWindowID) {
+    init() {
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         marks = LiveMarksLayer(scale: scale)
         content = FlippedView(frame: .zero)

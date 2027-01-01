@@ -1,10 +1,9 @@
 import AppKit
 import QuartzCore
 
-/// The comment field in the demo, drawn small for the small Mac it is on. Live ink's own field is a
-/// popover of macOS's that cannot be made smaller, so this one is drawn here from live ink's parts:
-/// half `NoteLayout.width`, `NoteContent.sendPlaceholder`, the system's label colours, and the thinking
-/// light's lap. It has one row, the words with Return beside them: it shows no target, since the demo's
+/// The comment field in the demo, drawn small for the small Mac it is on. It is drawn from live ink's parts:
+/// half `NoteLayout.width`, `NoteContent.sendPlaceholder`, the system's label colours, and the popover's own outline
+/// (`PopoverOutline`) at half size. It has one row, the words with Return beside them: it shows no target, since the demo's
 /// comments go nowhere. Its words are larger than half live ink's so they stay legible. It never takes a
 /// click or a key.
 @MainActor
@@ -20,25 +19,26 @@ final class InkDemoField {
     static var height: CGFloat { top + lineHeight + top }
     private static let returnWidth: CGFloat = 12
     /// How far the arrow reaches from the field's side toward its pin.
-    static let arrow: CGFloat = 6.4
+    static let arrow: CGFloat = 5.5
+    /// How far the field's side stays from what it hangs from.
+    static let away: CGFloat = 6
     static var size: CGSize { CGSize(width: width, height: height) }
     private static let caretBlink: Double = 1.9
 
     let layer = CALayer()
     private let body = CAShapeLayer()
+    private let light = PopoverLight(Settings.shared.data.ui.pinStyle.personColor)
     private let words = CATextLayer()
     private let caret = CALayer()
     private let returnKey = CATextLayer()
-    private let rim = CAGradientLayer()
-    private let rimMask = CAShapeLayer()
-    /// Holds the rim light inside the field's outline, as live ink's rim light lies inside its field.
-    private let rimHolder = CALayer()
-    private let rimClip = CAShapeLayer()
+    /// What is written on the field, cut to its outline while that moves.
+    private let written = CALayer()
+    private let shownPart = PopoverCut()
     private var shownWords: String?
     private var dark: Bool?
     private var glassDark: Double?
-    /// The arrow's point, where the field grows from as it opens.
-    private var arrowPoint = CGPoint(x: -InkDemoField.arrow, y: InkDemoField.height / 2)
+    private var hung: (side: PinPopoverPlace.Side, tip: CGFloat)?
+    private var shares: PopoverShares?
     /// Text layers not yet given their words. Each first draws in a frame of its own (`prepareNext`),
     /// not all together in the frame the field first opens.
     private var unwritten: [(layer: CATextLayer, words: String)]
@@ -54,22 +54,17 @@ final class InkDemoField {
         body.shadowOffset = CGSize(width: 0, height: 7)
         body.lineWidth = 0.5
         layer.addSublayer(body)
+        layer.addSublayer(light)
         for text in [words, returnKey] {
             text.contentsScale = 2
             text.actions = Self.still
             text.truncationMode = .end
-            layer.addSublayer(text)
+            written.addSublayer(text)
         }
-        for part in [caret, rimHolder] { part.actions = Self.still; layer.addSublayer(part) }
-        rim.actions = Self.still
-        rimHolder.addSublayer(rim)
-        rimHolder.mask = rimClip
+        for part in [caret, written, light] { part.actions = Self.still }
+        written.addSublayer(caret)
+        layer.addSublayer(written)
         caret.backgroundColor = NSColor.controlAccentColor.cgColor
-        rim.type = .conic
-        rim.mask = rimMask
-        rimMask.fillColor = nil
-        rimMask.strokeColor = CGColor(gray: 0, alpha: 1)
-        rimMask.lineWidth = 3
         layout()
     }
 
@@ -81,12 +76,7 @@ final class InkDemoField {
     /// What the field shows at one moment of a comment.
     struct State {
         var words: String
-        /// The share of the way it has opened and how far it has gone, each 0 to 1.
-        var open: Double
-        var leaving: Double
-        /// 0 while the person types, 1 once Return has sent it.
-        var settled: Double
-        var thinking: Bool
+        var shares: PopoverShares
         var time: TimeInterval
         var typing: Bool
     }
@@ -95,19 +85,44 @@ final class InkDemoField {
     /// facing the pin, `tip` along that side from its top or left, clamped clear of the corners.
     func place(at origin: CGPoint, edge: PopoverPlace.Edge, tip: CGFloat) {
         layer.position = origin
-        let across = edge == .right || edge == .left ? Self.height : Self.width, a = Self.arrow
-        let tip = min(max(tip, Self.corner + a), across - Self.corner - a)
-        arrowPoint = switch edge {
-        case .right: CGPoint(x: -a, y: tip)
-        case .left: CGPoint(x: Self.width + a, y: tip)
-        case .above: CGPoint(x: tip, y: Self.height + a)
-        case .below: CGPoint(x: tip, y: -a)
+        let side: PinPopoverPlace.Side = switch edge {
+        case .right: .right
+        case .left: .left
+        case .above: .over
+        case .below: .under
         }
-        let path = Self.outline(edge: edge, tip: tip)
+        let across = side.isBeside ? Self.height : Self.width, least = Self.corner + Self.arrow
+        let tip = min(max(tip, least), across - least)
+        guard hung?.side != side || hung?.tip != tip else { return }
+        hung = (side, tip)
+        shares = nil
+    }
+
+    func hide() {
+        layer.opacity = 0
+        shares = nil
+    }
+
+    /// Cuts the field to its outline, as far as it has grown out of its pin.
+    private func cut(to next: PopoverShares) {
+        guard let hung, next != shares else { return }
+        shares = next
+        // `PopoverOutline` is measured for a popover at full size.
+        let double = PopoverOutline(side: hung.side, body: CGSize(width: Self.width * 2, height: Self.height * 2), along: hung.tip * 2,
+                                    arrow: Self.arrow * 2, corner: Self.corner * 2)
+        var half = CGAffineTransform(scaleX: 0.5, y: 0.5).translatedBy(x: -double.bodyInFrame.minX, y: -double.bodyInFrame.minY)
+        let whole = double.path(next, thickness: Settings.shared.data.ui.popoverThickness), path = whole.copy(using: &half)
+        let frame = double.frame(tip: .zero)
+        light.setAffineTransform(half)
+        light.follow(whole, from: CGPoint(x: -frame.minX, y: -frame.minY))
+        light.fresh = min(max(1 - next.follow, 0), 1)
         body.path = path
         body.shadowPath = path
-        rimMask.path = path
-        rimClip.path = path
+        // Drawn at half the size of a popover.
+        shownPart.cut(to: path ?? whole, fade: PopoverEdgeFade(whole, of: double, margin: Self.inset * 2)?.moved(by: half))
+        written.mask = next == .whole ? nil : shownPart
+        written.opacity = Float(min(max(next.words, 0), 1))
+        layer.opacity = Float(min(max(next.seen, 0), 1))
     }
 
     /// Draws one more part of the field for the first time while it is still closed: its colours, then
@@ -127,30 +142,15 @@ final class InkDemoField {
         if isUnpainted(dark: dark) { paint(dark: dark) }
         unwritten.forEach { $0.layer.string = $0.words }
         unwritten = []
-        let opening = InkDemoScript.easeOut(state.open)
-        layer.opacity = Float(opening * (1 - state.leaving))
-        let scale = motion ? 0.96 + 0.04 * opening : 1
-        // Opens from the arrow's end, so the field grows out of its pin.
-        let anchor = arrowPoint
-        var grow = CATransform3DMakeTranslation(anchor.x, anchor.y, 0)
-        grow = CATransform3DScale(grow, scale, scale, 1)
-        layer.transform = CATransform3DTranslate(grow, -anchor.x, -anchor.y, 0)
+        cut(to: state.shares)
         if state.words != shownWords {
             shownWords = state.words
             words.string = state.words.isEmpty ? NoteContent.sendPlaceholder : state.words
-            words.foregroundColor = (state.words.isEmpty ? NSColor.placeholderTextColor : NSColor.labelColor).resolved(dark: dark)
+            words.foregroundColor = (state.words.isEmpty ? MessageTextField.placeholderColor : NoteLayout.wordsColor).resolved(dark: dark)
             caret.frame.origin.x = Self.inset + (state.words.isEmpty ? 0 : Self.wordsWidth(of: state.words) + 0.5)
         }
-        words.opacity = Float(1 - 0.45 * state.settled)
-        returnKey.opacity = Float(1 - state.settled)
         let blinkOn = (state.time * Self.caretBlink).truncatingRemainder(dividingBy: 1) < 0.5
-        caret.isHidden = state.settled > 0 || !(state.typing || blinkOn || !motion)
-        rim.opacity = state.thinking ? Float(Settings.shared.data.ui.thinkingRimBrightness) : 0
-        if state.thinking {
-            let lap = RimLight.beatsPerLap * LiveMarksLayer.thinkingPeriod
-            let angle = motion ? state.time / lap * 2 * .pi : 0
-            rim.endPoint = CGPoint(x: 0.5 + cos(angle) * 0.5, y: 0.5 + sin(angle) * 0.5)
-        }
+        caret.isHidden = !(state.typing || blinkOn || !motion)
     }
 
     private func layout() {
@@ -162,11 +162,6 @@ final class InkDemoField {
         returnKey.fontSize = Self.labelSize
         returnKey.alignmentMode = .right
         returnKey.frame = CGRect(x: Self.width - Self.inset - Self.returnWidth, y: Self.top + 1.5, width: Self.returnWidth, height: Self.lineHeight)
-        rimHolder.frame = CGRect(origin: .zero, size: Self.size)
-        rimClip.frame = rimHolder.bounds
-        rim.frame = rimHolder.bounds.insetBy(dx: -Self.arrow, dy: -Self.arrow)
-        rim.startPoint = CGPoint(x: 0.5, y: 0.5)
-        rimMask.frame = CGRect(x: Self.arrow, y: Self.arrow, width: Self.width, height: Self.height)
     }
 
     private func isUnpainted(dark: Bool) -> Bool {
@@ -182,35 +177,11 @@ final class InkDemoField {
         body.fillColor = GlassShade.over(glass, strength: strength, dark: dark).cgColor
         body.strokeColor = dark ? CGColor(gray: 1, alpha: 0.16) : CGColor(gray: 0, alpha: 0.18)
         body.shadowColor = CGColor(gray: 0, alpha: 0.3)
-        returnKey.foregroundColor = NSColor.secondaryLabelColor.resolved(dark: dark)
-        // White light on a dark field, the ink's ice blue on a light one, as live ink's thinking light.
-        let ice = SRGB(hex: Settings.shared.data.ui.inkGelLight)?.cgColor ?? CGColor(srgbRed: 0, green: 0.52, blue: 1, alpha: 1)
-        let light = dark ? CGColor(gray: 1, alpha: 0.95) : ice
-        let clear = light.copy(alpha: 0) ?? CGColor(gray: 1, alpha: 0)
-        rim.colors = [clear, light, clear, clear]
-        rim.locations = [0, 0.033, 0.067, 1]
+        returnKey.foregroundColor = NoteLayout.quietColor.resolved(dark: dark)
     }
 
     private static func wordsWidth(of words: String) -> CGFloat {
         ceil((words as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: wordsSize)]).width)
-    }
-
-    /// The field's body with its arrow on the side facing its pin, pointing back at the pin.
-    private static func outline(edge: PopoverPlace.Edge, tip: CGFloat) -> CGPath {
-        let w = width, h = height, r = corner, a = arrow
-        let path = CGMutablePath()
-        func arrowhead(_ points: [(CGFloat, CGFloat)]) { for (x, y) in points { path.addLine(to: CGPoint(x: x, y: y)) } }
-        path.move(to: CGPoint(x: r, y: 0))
-        if edge == .below { arrowhead([(tip - a, 0), (tip, -a), (tip + a, 0)]) }
-        path.addArc(tangent1End: CGPoint(x: w, y: 0), tangent2End: CGPoint(x: w, y: h), radius: r)
-        if edge == .left { arrowhead([(w, tip - a), (w + a, tip), (w, tip + a)]) }
-        path.addArc(tangent1End: CGPoint(x: w, y: h), tangent2End: CGPoint(x: 0, y: h), radius: r)
-        if edge == .above { arrowhead([(tip + a, h), (tip, h + a), (tip - a, h)]) }
-        path.addArc(tangent1End: CGPoint(x: 0, y: h), tangent2End: CGPoint(x: 0, y: 0), radius: r)
-        if edge == .right { arrowhead([(0, tip + a), (-a, tip), (0, tip - a)]) }
-        path.addArc(tangent1End: CGPoint(x: 0, y: 0), tangent2End: CGPoint(x: w, y: 0), radius: r)
-        path.closeSubpath()
-        return path
     }
 }
 

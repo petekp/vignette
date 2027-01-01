@@ -1,22 +1,11 @@
 import AppKit
 
-/// The note's field, blended with the popover's glass as a label is. AppKit leaves an editable field
-/// out of vibrancy, so its placeholder draws as a flat grey that turns muddy over a light window.
-final class VibrantField: LiveTextField {
-    override var allowsVibrancy: Bool { true }
-}
-
-/// The ↩, blended with the glass as the target's name beside it is. AppKit draws it flat, too dark a grey for a dark popover.
-final class ReturnSign: NSTextField {
-    override var allowsVibrancy: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
-}
-
 /// What the note's popover shows: the words, then the target and the key that asks.
 @MainActor
 final class NoteContent: NSView {
-    let field = VibrantField()
+    let field = LiveTextField()
     let session = SessionButton()
-    private let key = ReturnSign(labelWithString: "↩")
+    private let key = NSTextField(labelWithString: "↩")
     /// What Return does now, which the key says.
     var returnDoes: LivePins.Button = .plain {
         didSet { if returnDoes != oldValue { wordKey() } }
@@ -29,8 +18,6 @@ final class NoteContent: NSView {
     /// While live ink listens, the height of the words shown so far, which the field takes in place of
     /// its words' own: words still to show never grow the note.
     var voiceHeight: CGFloat?
-    /// The popover's height, which springs to the words' as they change (`fit`).
-    private var height: Tween?
 
     override var isFlipped: Bool { true }
 
@@ -38,7 +25,7 @@ final class NoteContent: NSView {
         super.init(frame: CGRect(origin: .zero, size: NoteLayout.size(lines: 1)))
         NoteLayout.configure(field)
         key.font = NoteLayout.labelFont
-        key.textColor = .secondaryLabelColor
+        key.textColor = NoteLayout.quietColor
         wordKey()
         field.setAccessibilityLabel("Note")
         key.setAccessibilityElement(false)
@@ -49,6 +36,15 @@ final class NoteContent: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Makes the field its window's first responder. One that is already keeps its editor: AppKit would end its editing and
+    /// start it again. Answers whether it was not.
+    @discardableResult func focusField() -> Bool {
+        guard let window else { return false }
+        if let editor = field.currentEditor(), window.firstResponder === editor { return false }
+        window.makeFirstResponder(field)
+        return true
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let isCommandReturn = event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command) && [36, 76].contains(event.keyCode)
@@ -73,42 +69,46 @@ final class NoteContent: NSView {
     /// How long the popover takes to grow or shrink to the words, at full motion.
     static let resize: TimeInterval = 0.2
 
-    /// Sizes `hanging` round the words, on a spring over `duration`. With NSPopover's own `animates`
-    /// on, a change of `contentSize` still steps the window from one height to the next.
+    /// Sizes `hanging` round the words, on a spring over `duration`.
     func fit(_ hanging: HangingPopover, over duration: TimeInterval) {
-        let size = layOut(over: duration)
-        let spring = height ?? Tween(initial: hanging.popover.contentSize.height) { [weak hanging] in
-            hanging?.resize(to: CGSize(width: NoteLayout.width, height: $0))
-        }
-        height = spring
-        spring.animate(to: size.height, duration: duration)
+        hanging.resize(to: layOut(over: duration), over: duration)
     }
 
     /// The words' own rect, without the field's inset.
     var wordsFrame: CGRect { field.frame.insetBy(dx: NoteLayout.fieldTextInset, dy: 0) }
 
     /// Sizes the field to its words, or its prompt while empty, from one line to `mostLines`, and
-    /// answers its own size round them. Once it is in the popover, the popover sizes it (`fit`): a
-    /// view that sets its own frame resizes the popover's window at once.
-    /// The target and the ↩ move to their row over `duration`, as `fit` springs the height under them.
+    /// answers its own size round them. Once it is in the popover, the popover sizes it (`fit`).
+    /// The target and the ↩ move to their row over `duration`, on the spring the body's edge under them moves on.
     @discardableResult func layOut(over duration: TimeInterval = 0) -> CGSize {
         let typed = field.currentEditor()?.string ?? field.stringValue
         // Empty, the field shows its prompt, which can say why an agent cannot answer in two lines.
-        let words = voiceHeight ?? NoteLayout.wordsHeight(typed.isEmpty ? field.placeholderString ?? "" : typed)
+        let words = voiceHeight ?? NoteLayout.wordsHeight(typed.isEmpty ? prompt ?? "" : typed)
         field.frame = NoteLayout.fieldFrame(height: words)
         voiceView.frame = wordsFrame
         let rowY = NoteLayout.top + words + NoteLayout.belowWords
         key.sizeToFit()
-        let (session, key) = duration > 0 ? (self.session.animator(), self.key.animator()) : (self.session, self.key)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = duration
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            session.setFrameOrigin(CGPoint(x: NoteLayout.inset - SessionButton.pad, y: rowY + (NoteLayout.row - SessionButton.height) / 2))
-            key.setFrameOrigin(CGPoint(x: NoteLayout.width - NoteLayout.inset - key.frame.width, y: rowY + (NoteLayout.row - key.frame.height) / 2))
-        }
+        move(session, to: CGPoint(x: NoteLayout.inset - SessionButton.pad, y: rowY + (NoteLayout.row - SessionButton.height) / 2), over: duration)
+        move(key, to: CGPoint(x: NoteLayout.width - NoteLayout.inset - key.frame.width, y: rowY + (NoteLayout.row - key.frame.height) / 2), over: duration)
         let size = CGSize(width: NoteLayout.width, height: rowY + NoteLayout.row)
         if window == nil { setFrameSize(size) }
         return size
+    }
+
+    /// Puts `view` in its new place and adds a spring from where it was, so one still moving keeps its speed.
+    private func move(_ view: NSView, to origin: CGPoint, over duration: TimeInterval) {
+        let was = view.frame.origin
+        view.setFrameOrigin(origin)
+        guard duration > 0, was != origin, let layer = view.layer else { return }
+        let spring = CASpringAnimation(keyPath: "position"), omega = Tween.omega(settling: duration)
+        spring.isAdditive = true
+        spring.fromValue = CGPoint(x: was.x - origin.x, y: was.y - origin.y)
+        spring.toValue = CGPoint.zero
+        spring.mass = 1
+        spring.stiffness = omega * omega
+        spring.damping = 2 * omega
+        spring.duration = spring.settlingDuration
+        layer.add(spring, forKey: nil)
     }
 
     /// Words at full strength and the ↩ shown while the note has the keys, dimmed and faded while it
@@ -156,6 +156,30 @@ final class NoteContent: NSView {
 }
 
 extension NoteContent {
+    /// What a comment opens with before it has words.
+    struct Start {
+        var prompt: String?
+        var logo: NSImage?
+        var target: String
+    }
+    var start: Start {
+        get { Start(prompt: prompt, logo: session.logo, target: session.title) }
+        set {
+            prompt = newValue.prompt
+            session.show(logo: newValue.logo, title: newValue.target)
+        }
+    }
+
+    /// What the empty field says.
+    private var prompt: String? {
+        get { field.placeholderAttributedString?.string }
+        set {
+            field.placeholderAttributedString = newValue.map {
+                NSAttributedString(string: $0, attributes: [.font: NoteLayout.font, .foregroundColor: MessageTextField.placeholderColor])
+            }
+        }
+    }
+
     static let askPlaceholder = "Ask about this"
     /// Until the first ask to a responder, the prompt says what it sees.
     static func firstAskPlaceholder(_ name: String) -> String { "Ask about this. \(name) sees each window you comment on, with its title and URL." }
@@ -173,7 +197,7 @@ extension NoteContent {
 
     /// Shows `text` as the empty field's prompt, cross-fading from the one before when `fading`.
     func showPrompt(_ text: String, fading: Bool) {
-        guard field.placeholderString != text else { return }
+        guard prompt != text else { return }
         let duration = Self.promptFade * Settings.shared.motionScale
         if fading, duration > 0 {
             let fade = CATransition()
@@ -182,7 +206,7 @@ extension NoteContent {
             field.wantsLayer = true
             field.layer?.add(fade, forKey: "prompt")
         }
-        field.placeholderString = text
+        prompt = text
     }
 
     private static let promptFade: TimeInterval = 0.2

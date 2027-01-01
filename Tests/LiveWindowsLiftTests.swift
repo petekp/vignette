@@ -122,7 +122,7 @@ final class LiveWindowsLiftTests: XCTestCase {
         XCTAssertEqual(tracked.lift?.cause, .clear)
         tracked.overlay.orderOut(nil)
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
-        windows.keepInPlace(tracked, now: CACurrentMediaTime())
+        assertATickReadsAgain(windows) { windows.keepInPlace(tracked, now: CACurrentMediaTime()) }
         XCTAssertTrue(isOver(tracked.overlay, host))
     }
 
@@ -134,10 +134,26 @@ final class LiveWindowsLiftTests: XCTestCase {
         defer { [before.overlay, behind.overlay, front, back].forEach { $0.close() } }
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         windows.floatIfClear(before, now: CACurrentMediaTime())
-        windows.floatIfClear(behind, now: CACurrentMediaTime())
+        assertATickReadsAgain(windows) { windows.floatIfClear(behind, now: CACurrentMediaTime()) }
         XCTAssertEqual([before, behind].map { $0.lift?.cause }, [.clear, .clear])
         XCTAssertTrue(isOver(before.overlay, behind.overlay))
         XCTAssertTrue(isOver(behind.overlay, front))
+    }
+
+    @MainActor
+    func testAMarkPlacedOnAWindowThatHasJustMovedKeepsItsPlaceOnIt() {
+        let windows = LiveWindows(), host = titled(.normal), tracked = track(UUID(), on: host, in: windows, asAnotherApps: true)
+        defer {
+            windows.stop()
+            [tracked.overlay, host].forEach { $0.close() }
+        }
+        windows.askedForTree = [tracked.pid]
+        let moved = tracked.frame.offsetBy(dx: 30, dy: 50), onWindow = CGRect(x: 100, y: 90, width: 40, height: 20)
+        let mark = Mark(id: UUID(), geometry: .ellipse(onWindow.offsetBy(dx: moved.minX, dy: moved.minY)))
+        windows.pin(mark, to: LiveWindows.Target(id: tracked.id, pid: tracked.pid, app: nil, frame: moved))
+        XCTAssertEqual(tracked.pins.last?.mark.geometry, .ellipse(onWindow))
+        XCTAssertEqual(tracked.frame, moved)
+        XCTAssertEqual(tracked.overlay.frame, StateReport.flipped(moved))
     }
 
     func testOnlyAnOrdinaryWindowOverAMarkCoversIt() {
@@ -210,12 +226,12 @@ final class LiveWindowsLiftTests: XCTestCase {
         let later = LiveVeilPanel(screen: screen)
         defer { later.close() }
         XCTAssertTrue(isOver(later, tracked.overlay))
-        windows.riseOverVeil(pin, and: [pin])
+        assertATickReadsAgain(windows) { windows.riseOverVeil(pin, and: [pin]) }
         XCTAssertTrue(isOver(tracked.overlay, later))
         host.orderFrontRegardless()
         XCTAssertTrue(isOver(tracked.overlay, later))
 
-        windows.sinkFromVeil()
+        assertATickReadsAgain(windows) { windows.sinkFromVeil() }
         XCTAssertFalse(tracked.isOverVeil)
         XCTAssertTrue(isOver(later, tracked.overlay))
         XCTAssertTrue(isOver(tracked.overlay, host))
@@ -230,6 +246,28 @@ final class LiveWindowsLiftTests: XCTestCase {
         XCTAssertTrue(isOver(tracked.overlay, host))
         windows.sinkFromVeil()
         XCTAssertTrue(isOver(tracked.overlay, host))
+    }
+
+    @MainActor
+    func testACommentOnAWindowOpenedAgainWhileItsPopoverClosesTurnsThatOneRound() throws {
+        let liveInk = LiveInk(mayInk: { true }), host = titled(.normal), id = UUID(), style = UITweaks().markStyle
+        let tracked = track(id, on: host, in: liveInk.windows)
+        defer { [tracked.overlay, host].forEach { $0.close() } }
+        XCTAssertNotEqual(tracked.frame.origin, .zero)
+        let pin = LivePin(number: 1, at: .point(CGPoint(x: 60, y: 60)), on: CGRect(origin: .zero, size: tracked.frame.size), markStyle: style)
+        tracked.pins = [LiveWindows.Placed(mark: Mark(id: id, pin, markStyle: style))]
+        liveInk.windows.show(markStyle: style, textStyle: UITweaks().textStyle, drawingOn: [], pulsing: [])
+        _ = liveInk.pins.restore([LivePins.Entry(id: id, number: 1, words: "Make this blue")])
+        liveInk.openField(on: id)
+        let first = try XCTUnwrap(liveInk.note)
+        XCTAssertTrue(first.isShown)
+        liveInk.closeField()
+        XCTAssertNil(liveInk.note)
+        liveInk.openField(on: id)
+        let again = try XCTUnwrap(liveInk.note)
+        XCTAssertTrue(again.hanging === first.hanging)
+        XCTAssertTrue(again.isShown)
+        again.close()
     }
 
     @MainActor
@@ -252,6 +290,16 @@ final class LiveWindowsLiftTests: XCTestCase {
         windows.windows[id] = tracked
         windows.orderAbove(tracked)
         return tracked
+    }
+
+    @MainActor
+    private func assertATickReadsAgain(_ windows: LiveWindows, after step: () -> Void, line: UInt = #line) {
+        let readBefore: [String: Any] = [:]
+        windows.isTicking = true
+        defer { (windows.isTicking, windows.tickList) = (false, nil) }
+        windows.tickList = WindowList.onScreen() + [readBefore]
+        step()
+        XCTAssertFalse(windows.windowList().contains(where: \.isEmpty), line: line)
     }
 
     @MainActor

@@ -354,7 +354,7 @@ final class LiveMarksLayer: CALayer {
     /// Fades a mark out and lets it go, rather than taking it off in a frame.
     private func remove(_ id: Mark.ID) {
         if previewing == id { previewing = nil }
-        popovers.removeValue(forKey: id)?.close(fade: Self.removalFade)
+        popovers.removeValue(forKey: id)?.close()
         guard let holder = drawn.removeValue(forKey: id)?.holder else { return }
         Self.fadeOut(holder)
     }

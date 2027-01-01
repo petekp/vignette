@@ -5,6 +5,7 @@ import AppKit
 extension LiveNotePopover {
     func controlTextDidChange(_ notification: Notification) {
         voice?.yield()
+        NoteAhead.waitForTyping()
         refit()
         onTyped?()
         searchFromTypedAt()
@@ -38,12 +39,9 @@ extension LiveNotePopover {
 
     func replaceWords(with words: String) {
         endComposing()
-        content.field.stringValue = words
+        if content.field.stringValue != words { content.field.stringValue = words }
     }
 
     /// The body, in global top-left points, or nil while it is not up.
-    var globalFrame: CGRect? {
-        guard hanging.popover.isShown, let window = content.window else { return nil }
-        return StateReport.flipped(window.convertToScreen(content.convert(content.bounds, to: nil)))
-    }
+    var globalFrame: CGRect? { hanging.body }
 }

@@ -101,6 +101,8 @@ struct PinStyle: Equatable, Sendable {
     var gelOutlineCorner: CGFloat
     var gelRing: CGFloat
     var gelRingGap: CGFloat
+    /// How far the ring reaches out of the teardrop.
+    var gelRingReach: CGFloat { gelRingGap + gelRing }
     /// The ring's colour, and an agent's or resolved pin's where that does not stand out.
     var gelRingColor: SRGB
     var gelRingDeepColor: SRGB

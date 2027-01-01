@@ -125,14 +125,14 @@ The note panel a person types into. Created at `showNote` (`LiveInk+Note.swift`)
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| created | `reveal` | `revealed` | fade in |
+| created | `reveal` | `revealed` | grows out of its pin |
 | `revealed` | `send` (Return) with words, to an agent that answers on the screen | `sent` | settles into the conversation's look, keys returned |
 | `revealed` | `send` (Return) with words, to a session | `sent` | keys returned; settles after `quickSend`, or at `handOver` if that comes first |
 | `revealed` | `send` with empty words | `closing` | `dismiss` |
 | `revealed` | `send` with words, no ink, not by the pointer (`mayAsk`) | `revealed` | beep |
 | `sent` | `handOver(when:)` | `closing`, `handingOver` | delayed `ready`, then close |
-| `handingOver` | `fadeAway` | `closing`, `handingOver = false` | closes; the delayed `ready` does not run (`handingOver = false`, `guard handingOver`) |
-| any but `closing` | `dismiss`, `fadeAway` | `closing` | closes |
+| `handingOver` | `close` | `closing`, `handingOver = false` | closes; the delayed `ready` does not run (`handingOver = false`, `guard handingOver`) |
+| any but `closing` | `dismiss`, `close` | `closing` | closes |
 | `closing` | `put`, `takeKeys`, `send`, `hang`, `follow`, `standAside`, `setSessions` | — (ignored) | — |
 | `sent` | `put`, `takeKeys`, `send`, `setSessions` | — (ignored) | — |
 | `choice.candidates` complete | `setSessions` with an incomplete answer, such as the first answer of the listing a return of the keys starts | — (ignored, `DestinationChoice.replacesList`) | — |
@@ -141,5 +141,5 @@ The note panel a person types into. Created at `showNote` (`LiveInk+Note.swift`)
 
 **Invariants**
 
-- Exactly one of `handOver`, `fadeAway`, `dismiss` ends the note. Checked by: the `closing`/`sent` guards.
-- During `sent`, Esc and Return do not reach the note: `LiveInk` already set `note = nil` (`letGoOfNotePanel`, `LiveInk+Note.swift`), so Esc goes to `cancelAsk` when Esc has a step. An `onAsk` failure calls `fadeAway` (`LiveInk+Note.swift`). Checked by: nothing.
+- Exactly one of `handOver`, `close`, `dismiss` ends the note. Checked by: the `closing`/`sent` guards.
+- During `sent`, Esc and Return do not reach the note: `LiveInk` already set `note = nil` (`letGoOfNotePanel`, `LiveInk+Note.swift`), so Esc goes to `cancelAsk` when Esc has a step. An `onAsk` failure calls `close` (`LiveInk+Note.swift`). Checked by: nothing.

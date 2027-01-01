@@ -40,12 +40,10 @@ extension LiveInk {
         }
         holdUsesNote = true
         let offered = lastTarget?.target ?? .responder(noteAgent)
-        let panel = LiveNotePopover(at: first, target: offered, facts: noteFacts())
-        panel.offer(responders.offers, conversing: responders.conversing)
-        // It opens with the sessions this hold listed, and gets their later answers, or lists them itself.
-        let held = listing?.hold == inkings ? listing : nil
-        held?.note = panel
-        panel.setSessions(held?.candidates ?? .init(destinations: [], complete: false, fresh: false))
+        let listing = listingForNote()
+        let panel = LiveNotePopover(at: first, target: offered, facts: noteFacts(), offering: (responders.offers, responders.conversing),
+                                    sessions: listing.candidates ?? .init(destinations: [], complete: false, fresh: false))
+        listing.note = panel
         panel.speechProblem = speechProblem
         if !responders.unable.isEmpty { checkResponder(responders.unable) }
         // Words by the pointer ask about the window under the point the note hangs from.
@@ -62,7 +60,7 @@ extension LiveInk {
             let session = target.session.map { (destination: $0, title: title) }
             let note = panel.flatMap { panel in panel.shownPlace.map { (panel: panel, place: $0, tag: panel.tagFrame) } }
             if !(byThePointer && words.isEmpty),
-               case .failure = self.ask(words, to: target.agent, sendingTo: session, from: note, at: pointer) { panel?.fadeAway() }
+               case .failure = self.ask(words, to: target.agent, sendingTo: session, from: note, at: pointer) { panel?.close() }
             if byThePointer { self.closeEmpty(fade: LiveMarksLayer.removalFade) }
         }
         panel.onKeysBack = { [weak self, weak panel] in
@@ -80,7 +78,6 @@ extension LiveInk {
         hang(panel, from: mark, at: first, takingKeys: takingKeys)
         panel.reveal()
         if let mark { learnWindow(under: mark, for: panel) }
-        if held == nil { refreshTargets(of: panel) }
         if let mark { showWords(of: mark.id, in: panel) } else { listen(into: panel) }
         let why = mark == nil && isInking ? "the first word was heard" : "a menu is still open"
         Log.write("[live-ink] note open\(mark == nil ? " by the pointer" : "")\(takingKeys ? "" : " without the keys: " + why)")
@@ -114,6 +111,14 @@ extension LiveInk {
 
     /// Says on the field's button what Return does now.
     func showReturn() { note?.content.returnDoes = pins.button(waiting: waitingPins) }
+
+    /// The sessions this hold listed, or else a new list of them, whose later answers go to the listing's note.
+    private func listingForNote() -> LiveInkHoldListing {
+        if let listing, listing.hold == inkings { return listing }
+        let listing = LiveInkHoldListing(hold: inkings)
+        listSessions? { _ = listing.answer($0) }
+        return listing
+    }
 
     /// Lists the sessions for the note's target again, so one started since shows up. A target the
     /// person picked by hand stays (`DestinationChoice`).

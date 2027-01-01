@@ -376,7 +376,6 @@ enum InkDemoScript {
         let x = clamp(x)
         return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2
     }
-    static func easeOut(_ x: Double) -> Double { 1 - pow(1 - clamp(x), 3) }
     /// Eases out past 1 and settles back, by `overshoot`.
     static func back(_ x: Double, overshoot: Double) -> Double {
         let x = clamp(x), c = overshoot + 1

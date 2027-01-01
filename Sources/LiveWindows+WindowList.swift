@@ -1,18 +1,18 @@
 import CoreGraphics
 import Foundation
 
-/// The window list, read the cheap way: a description of the listed windows only, and the ids of the
-/// windows above one, which `CGWindowListCreate` gives without describing them.
+/// The window list, and what its entries say.
 enum WindowList {
-    private typealias Create = @convention(c) (UInt32, UInt32) -> Unmanaged<CFArray>?
-    /// Swift marks `CGWindowListCreate` unavailable, so it is looked up.
-    private static let create: Create? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreate")
-        .map { unsafeBitCast($0, to: Create.self) }
+    /// The entries of the windows on the screen, front to back, without the desktop's.
+    static func onScreen() -> [[String: Any]] {
+        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    }
 
-    /// The windows above `id`, front to back, as the window server lists them.
-    static func ids(above id: CGWindowID) -> [CGWindowID] {
-        guard let array = create?(CGWindowListOption.optionOnScreenAboveWindow.rawValue, id)?.takeRetainedValue() else { return [] }
-        return (0..<CFArrayGetCount(array)).map { CGWindowID(UInt(bitPattern: CFArrayGetValueAtIndex(array, $0))) }
+    static func id(_ info: [String: Any]) -> CGWindowID? { info[kCGWindowNumber as String] as? CGWindowID }
+
+    /// Of `windows`, front to back, the ones in front of `id`: all of them when it is not there.
+    static func above(_ id: CGWindowID, in windows: [[String: Any]]) -> [[String: Any]] {
+        Array(windows.prefix { self.id($0) != id })
     }
 
     /// The window list's entries for `ids`. The array holds the ids themselves, not numbers.

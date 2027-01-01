@@ -16,8 +16,8 @@ enum LiveMenus {
 
     /// The windows over every app's, above the menu bar's level, that are not Vignette's and not as
     /// large as a screen: open menus, and such windows as tooltips, which `close` leaves alone.
-    static func windowsOverApps() -> [Window] {
-        overApps(among: LivePacket.listedWindows(), screens: StateReport.screenFrames)
+    static func windowsOverApps(in windows: [[String: Any]] = WindowList.onScreen()) -> [Window] {
+        overApps(among: LivePacket.listed(windows), screens: StateReport.screenFrames)
     }
 
     nonisolated private static func overApps(among listed: [LivePacket.Listed], screens: [CGRect]) -> [Window] {
@@ -45,9 +45,7 @@ enum LiveMenus {
         init() {
             let screens = StateReport.screenFrames
             Self.queue.async { [weak self] in
-                let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-                let listed = LivePacket.listed(list, own: ProcessInfo.processInfo.processIdentifier)
-                for window in LiveMenus.overApps(among: listed, screens: screens) {
+                for window in LiveMenus.overApps(among: LivePacket.listed(WindowList.onScreen()), screens: screens) {
                     guard self != nil else { return }
                     let found = LiveMenus.outermostMenu(in: window)
                     guard found.menu == nil, found.isSure else { continue }

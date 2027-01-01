@@ -15,10 +15,11 @@ extension LiveWindows {
         let ids = drafts?() ?? []
         guard !ids.isEmpty else { return covered = [] }
         let style = Settings.shared.data.ui.markStyle.pin
+        let list = windowList()
         covered = windows.values.reduce(into: []) { covered, window in
             let pins = window.pins.filter { ids.contains($0.mark.id) }
             guard window.onScreen, !pins.isEmpty else { return }
-            let covers = Self.covers(in: windowsOver(window), screens: StateReport.screenFrames) + window.overlay.cuts
+            let covers = Self.covers(in: windowsOver(window, in: list), screens: StateReport.screenFrames) + window.overlay.cuts
             for pin in pins {
                 guard let live = pin.mark.livePin else { continue }
                 let parts = Self.parts(of: live, style).map { $0.offsetBy(dx: window.frame.minX, dy: window.frame.minY) }
@@ -39,11 +40,11 @@ extension LiveWindows {
         Set(windows.values.filter { $0.onScreen && $0.minimisingSince == nil && $0.showFrom != nil }.flatMap(\.pins).map(\.mark.id)).subtracting(covered)
     }
 
-    /// The window list's entries in front of `window`'s marks. A lifted overlay's marks
+    /// The entries of `list`, the window list, in front of `window`'s marks. A lifted overlay's marks
     /// count as they will be once it is back above its window.
-    private func windowsOver(_ window: Tracked) -> [[String: Any]] {
-        let above = WindowList.ids(above: window.id), overlay = CGWindowID(window.overlay.windowNumber)
-        return WindowList.describe(window.lift == nil ? Array(above.prefix { $0 != overlay }) : above)
+    private func windowsOver(_ window: Tracked, in list: [[String: Any]]) -> [[String: Any]] {
+        let above = WindowList.above(window.id, in: list)
+        return window.lift == nil ? WindowList.above(CGWindowID(window.overlay.windowNumber), in: above) : above
     }
 
     private static func covers(in windows: [[String: Any]], screens: [CGRect]) -> [CGRect] {

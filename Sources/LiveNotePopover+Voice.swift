@@ -57,6 +57,7 @@ extension LiveNotePopover {
         search.end()
         messageNumber += 1
         replaceWords(with: words)
+        hanging.panel.forgetUndo()
         caret = nil
         (content.field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: (words as NSString).length, length: 0))
         refit()

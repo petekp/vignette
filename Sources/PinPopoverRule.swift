@@ -17,6 +17,7 @@ struct PinPopoverRule {
     private let innerScreen: CGRect
 
     init(_ metrics: PinPopoverPlace.Metrics, around: PinPopoverPlace.Surroundings) {
+        let metrics = metrics.clear(of: around.ring)
         self.metrics = metrics
         self.around = around
         let gap = metrics.gap
@@ -152,7 +153,7 @@ struct PinPopoverRule {
                     add(metrics.roomy)
                 }
             case .under:
-                let edge = tip.y + metrics.arrow
+                let edge = tip.y + metrics.reach
                 add(to - edge)
                 if let area {
                     add(area.minY - edge)
@@ -160,7 +161,7 @@ struct PinPopoverRule {
                 }
                 for block in around.blocks where block.minY - gap > edge { add(block.minY - gap - edge) }
             case .over:
-                let edge = tip.y - metrics.arrow
+                let edge = tip.y - metrics.reach
                 add(edge - from)
                 if let area {
                     add(edge - area.maxY)

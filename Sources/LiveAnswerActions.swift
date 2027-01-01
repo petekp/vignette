@@ -96,8 +96,9 @@ final class LiveAnswerActions: NSPanel, NSTextFieldDelegate, LiveComposingField 
         row.wantsLayer = true
         field.bezelStyle = .roundedBezel
         field.controlSize = .large
-        field.font = .systemFont(ofSize: NSFont.systemFontSize(for: .large))
-        field.placeholderString = "Reply to \(answerer)"
+        let fieldFont = NSFont.systemFont(ofSize: NSFont.systemFontSize(for: .large))
+        field.font = fieldFont
+        field.placeholderAttributedString = NSAttributedString(string: "Reply to \(answerer)", attributes: [.font: fieldFont, .foregroundColor: MessageTextField.placeholderColor])
         field.cell?.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.delegate = self

@@ -1,8 +1,8 @@
 # Where a pin's popover opens
 
 - The popover is a panel of our own (`PinPopoverPanel`), since `NSPopover` centres itself on its arrow and no
-  public API moves the two apart (ADR 0044). The arrow's tip stays on the teardrop's outline, at the middle
-  of the side it points at. The body slides along its arrow, or gets shorter and scrolls, to stay clear.
+  public API moves the two apart (ADR 0044). `comment-popovers.md` says how it is drawn and moves. The arrow's tip stays just
+  clear of the teardrop's outline, and of the ring round a selected one, at the middle of the side it points at. The body slides along its arrow, or gets shorter and scrolls, to stay clear.
 - `PinPopoverRule` picks the place, a `PinPopoverPlace`: the side of the teardrop, where along its edge the arrow
   is, and the body's height. It is a pure value in the editor's flipped coordinates. Each candidate place gets a cost,
   a list compared from its first number on. The order as the popover opens is: cover no block and stay on the
@@ -26,21 +26,21 @@
 - `PinPopoverWindow` moves it. The arrow follows the pin in the same step. The body slides on a `relayoutDuration`
   spring when its place moves further in one step than its pin and what it avoids did. While it slides it may pass
   over the bar. To change sides it fades out where it was and in on the other side.
-- The panel is laid out and drawn once a step, with the rest of the refresh (`PinPopoverPanel.draw`). A Core
+- The panel is laid out and drawn once a step, with the rest of the refresh (`PopoverPanel.draw`). A Core
   Animation transaction of its own there, or `setFrame(_:display: true)`, lays the glass out two or three times in
   that step.
 - The list of comments keeps its size, as tall as its rows or the screen, and so does the panel, whatever height its
   place has. A shorter place cuts the top away with a layer's mask, and the glass and the shadow are drawn round what is
-  left (`PinPopoverPanel.Drawn`, `PinPopoverColumn.cut`). AppKit draws every comment's labels again whenever a view that
+  left (`PopoverPanel.Drawn`, `PinPopoverColumn.cut`). AppKit draws every comment's labels again whenever a view that
   clips them changes size, scrolls or gets another content inset, so avoid all three in a step. Only a list the person
   has scrolled up, or one with the keyboard on a comment, scrolls with the cut. The scroll view's inset, which lets the rows scroll until the first comment is
   clear of the cut, waits for the pointer, the keyboard or VoiceOver (`letScrollToFirst`). A comment in the part cut away shows
   no buttons and no tooltips.
 - A press, a scroll and a move of the pointer over the clear part of the panel are for what is under it: the picture,
   the bar, the stack or another app. The panel ignores the mouse while the pointer is there, which it works out from
-  the outline it draws (`PinPopoverPanel.watchPointer`), as the pointer moves and at each step. macOS 15 gave the panel the scrolls and
+  the outline it draws (`PopoverPanel.watchPointer`), as the pointer moves and at each step. macOS 15 gave the panel the scrolls and
   clicks on its clear pixels, so do not count on them.
-- A popover that opens, closes or changes sides grows from its arrow's tip, or shrinks to it (`ui.pinPopoverOpenFrom`).
+- A popover that opens, closes or changes sides grows out of its pin, or shrinks back into it (`PopoverMotion`).
   One that goes and comes back with its pin only fades, at its full size. While its pin is out of view but near and
   coming nearer, the hidden panel is already cut to the outline it will come back with (`PinPopoverWindow.getReady`),
   since cutting the glass takes a few milliseconds.

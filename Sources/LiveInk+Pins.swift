@@ -161,16 +161,19 @@ extension LiveInk {
             NSSound.beep()
             return .nothing
         }
+        let list = WindowList.onScreen()
+        windows.listAtRelease = list
+        defer { windows.listAtRelease = nil }
         keepWords()
         let mark = pinMark(id, number: number, at: place)
         let among = inking.isEmpty ? activeSurfaces() : inking
-        let overApps = LiveMenus.windowsOverApps()
+        let overApps = LiveMenus.windowsOverApps(in: list)
         pins.place(id, number: number, taking: taken, waiting: pinsAway)
         _ = asks.reduce(.drew(id))
         let isDrawn = surfaces.contains { $0.marks.contains { $0.id == id } }
         if !isDrawn { drawingOn.insert(id) }
         surfaces.forEach { $0.marks.removeAll { $0.id == id } }
-        let target = taken?.window.flatMap(windows.target(id:)) ?? windows.target(under: LiveWindows.point(of: mark))
+        let target = taken?.window.flatMap(windows.target(id:)) ?? windows.target(under: LiveWindows.point(of: mark), among: list)
         let isOverMenu = overApps.contains { window in mark.shapeExtent.map(window.frame.intersects) == true }
         if isOverMenu {
             overMenus.insert(id)
@@ -189,9 +192,14 @@ extension LiveInk {
         moveFieldToPin(past: windowsToAwait(among: overApps))
         listenForNextPin()
         showVeil(round: mark, placed: true)
+        windows.hasJustPlaced = true
+        readyOverlay(after: 0.7)
         if case .area = place { return .placed(.area) }
         return .placed(.point)
     }
+
+    /// The windows on the screen: as a pin was placed, while it is being placed.
+    var windowList: [[String: Any]] { windows.listAtRelease ?? WindowList.onScreen() }
 
     /// The field goes to `pins.open` with the keys, once `menus` have closed: an open menu would take them.
     private func moveFieldToPin(past menus: [LiveMenus.Window]) {

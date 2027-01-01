@@ -1,9 +1,9 @@
 import CoreGraphics
 
 /// Where the comment by a pin is: on which side of its teardrop, how tall, and where along its edge the
-/// arrow is. The arrow's tip stays on the teardrop's outline, and the comment
-/// slides along its arrow to keep clear of what is around it (`PinPopoverRule`). In the coordinates of the
-/// editor's flipped view, y down.
+/// arrow is. `tip` is on the teardrop's outline, `Metrics.standOff` from where the arrow's tip is drawn, and the
+/// comment slides along its arrow to keep clear of what is around it (`PinPopoverRule`). In the coordinates of
+/// the editor's flipped view, y down.
 struct PinPopoverPlace: Equatable {
     /// The side of the teardrop the comment is on, in the order it is tried.
     enum Side: CaseIterable {
@@ -26,18 +26,30 @@ struct PinPopoverPlace: Equatable {
         var fieldOnly: CGFloat
         /// As tall as one three-line comment and a full field. A comment is not cut below this to clear its area.
         var roomy: CGFloat
+        /// How far the arrow's tip stays from its teardrop, or from the ring round it.
+        var standOff: CGFloat = 0
+
+        /// From the teardrop to the body.
+        var reach: CGFloat { standOff + arrow }
+
+        /// These measures with the arrow's tip clear of a ring that reaches `ring` out of the teardrop.
+        func clear(of ring: CGFloat) -> Metrics {
+            var clear = self
+            clear.standOff += ring
+            return clear
+        }
 
         /// The nearest the arrow's middle comes to a corner: with the corner tightened, and with it whole.
         var nearest: CGFloat { arrowHalf + 1 }
         var round: CGFloat { arrowHalf + corner }
 
-        /// The body on `side` of `tip`, with `tip` across from the point `along` its edge.
+        /// The body on `side` of `tip`, a point on the teardrop, with `tip` across from the point `along` its edge.
         func body(_ side: Side, tip: CGPoint, along: CGFloat, height: CGFloat) -> CGRect {
             let origin = switch side {
-            case .right: CGPoint(x: tip.x + arrow, y: tip.y - along)
-            case .left: CGPoint(x: tip.x - arrow - width, y: tip.y - along)
-            case .under: CGPoint(x: tip.x - along, y: tip.y + arrow)
-            case .over: CGPoint(x: tip.x - along, y: tip.y - arrow - height)
+            case .right: CGPoint(x: tip.x + reach, y: tip.y - along)
+            case .left: CGPoint(x: tip.x - reach - width, y: tip.y - along)
+            case .under: CGPoint(x: tip.x - along, y: tip.y + reach)
+            case .over: CGPoint(x: tip.x - along, y: tip.y - reach - height)
             }
             return CGRect(origin: origin, size: CGSize(width: width, height: height))
         }
@@ -52,6 +64,8 @@ struct PinPopoverPlace: Equatable {
         var teardrop: CGRect
         var orientation: PinTeardrop.Orientation
         var pin: CGPoint
+        /// How far the ring of a selected pin reaches out of the teardrop, 0 without one.
+        var ring: CGFloat = 0
         /// The pin's area, which the comment covers only when nothing else is left.
         var area: CGRect?
         /// What the comment never lies over: the toolbar, the stack's column, a lone thumbnail, a decision's panel.

@@ -5,7 +5,6 @@ extension LiveWindows {
     func start() {
         guard link == nil, !NSScreen.screens.isEmpty else { return }
         link = ScreenLink(self, #selector(tick))
-        activeUntil = CACurrentMediaTime() + 1
         monitors = [
             GlobalEvents.shared.add(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .keyDown]) { [weak self] event in
                 MainActor.assumeIsolated { self?.input(event) }
@@ -142,7 +141,9 @@ extension LiveWindows {
             if let backmost { window.overlay.order(.below, relativeTo: Int(backmost)) }
             window.lift = Lift(cause: cause, since: now)
         }
-        if !raised.isEmpty { onLifted?() }
+        guard !raised.isEmpty else { return }
+        orderChanged()
+        onLifted?()
     }
 
     /// ⌘M: the frontmost app's front window goes to the Dock, and its marks fade at once rather than
@@ -184,6 +185,16 @@ extension LiveWindows {
     /// 20 ms early, and waiting a whole tenth of a second would skip those and look only every 0.2 s.
     static let leastRest: CFTimeInterval = 0.08
 
+    /// The windows on the screen. A tick reads them once, and again after it ordered an overlay (`orderChanged`).
+    func windowList() -> [[String: Any]] {
+        if let tickList { return tickList }
+        let list = WindowList.onScreen()
+        if isTicking { tickList = list }
+        return list
+    }
+
+    func orderChanged() { tickList = nil }
+
     @objc private func tick(_ link: CADisplayLink) {
         let now = CACurrentMediaTime()
         // The release of a press that takes the keys from a comment is often not heard.
@@ -201,11 +212,18 @@ extension LiveWindows {
         // script or another app.
         guard active || now - lastIdleTick >= Self.leastRest else { return }
         lastIdleTick = now
-        link.preferredFrameRateRange = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
-        let infos = WindowList.describe(Array(windows.keys))
+        self.link?.rate = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
+        guard !hasJustPlaced else { return hasJustPlaced = false }
+        isTicking = true
+        defer {
+            isTicking = false
+            tickList = nil
+        }
+        let shown = windowList().filter { WindowList.id($0).map { windows[$0] != nil } == true }
+        let away = Set(windows.keys).subtracting(shown.compactMap(WindowList.id))
         var seen = Set<CGWindowID>()
-        for info in infos {
-            guard let id = info[kCGWindowNumber as String] as? CGWindowID, let window = windows[id] else { continue }
+        for info in shown + WindowList.describe(Array(away)) {
+            guard let id = WindowList.id(info), let window = windows[id] else { continue }
             seen.insert(id)
             update(window, info: info, now: now)
         }
@@ -223,6 +241,7 @@ extension LiveWindows {
         }
         // After `onGone`, which may hang the note elsewhere: an overlay that closes takes a note hung from it along.
         closed.forEach { $0.overlay.close() }
+        if !closed.isEmpty { orderChanged() }
         if now - lastCoverLook >= Self.coverLook { lookForCovered() }
         if windows.isEmpty { stop() }
     }
@@ -245,23 +264,16 @@ extension LiveWindows {
                 if window.isOverVeil { sink(window) }
                 window.lift = nil
                 // A child is ordered out with its window, and back in with it.
-                if window.overlay.parent == nil { window.overlay.orderOut(nil) }
+                if window.overlay.parent == nil {
+                    window.overlay.orderOut(nil)
+                    orderChanged()
+                }
             }
             Log.write("[live-ink] window=\(window.id) \(onScreen ? "back" : "away")")
         }
         guard onScreen, let frame = WindowList.bounds(info) else { return }
         if frame != window.frame {
-            onMoved?(Set(window.pins.map(\.mark.id)))
-            let resized = frame.size != window.frame.size
-            window.frame = frame
-            if resized {
-                activeUntil = max(activeUntil, now + 0.6)
-                fitMarks(window)
-                fitOverlay(window)
-            } else {
-                window.overlay.move(over: frame)
-            }
-            window.moved = true
+            follow(window, to: frame)
         } else if window.moved, now >= activeUntil, !buttonDown {
             window.moved = false
             window.overlay.marks.readScreenBehindPins()
@@ -275,18 +287,33 @@ extension LiveWindows {
         showAgain(window, now: now)
     }
 
+    /// Takes the marks along to where the window is now.
+    func follow(_ window: Tracked, to frame: CGRect) {
+        guard frame != window.frame else { return }
+        onMoved?(Set(window.pins.map(\.mark.id)))
+        let resized = frame.size != window.frame.size
+        window.frame = frame
+        if resized {
+            activeUntil = max(activeUntil, CACurrentMediaTime() + 0.6)
+            fitMarks(window)
+            fitOverlay(window)
+        } else {
+            window.overlay.move(over: frame)
+        }
+        window.moved = true
+    }
+
     /// Orders the overlay back above its window when another app's window, or the window's own app
     /// raising it, came between them. Only the window's own app's windows may sit between the two:
     /// a titled window has a small window of its own over its title bar, and a sheet is a window too.
     func keepInPlace(_ window: Tracked, now: CFTimeInterval) {
         // AppKit keeps a child above its window. Over the veil the overlay is no child.
         guard window.host == nil || window.isOverVeil else { return }
-        let above = WindowList.ids(above: window.id)
         let mine = CGWindowID(window.overlay.windowNumber)
-        let listed = WindowList.describe(above + [window.id])
+        let list = windowList()
         // A sheet that closed since this tick began. Every window is over it then.
-        guard listed.contains(where: { $0[kCGWindowNumber as String] as? CGWindowID == window.id && $0[kCGWindowIsOnscreen as String] as? Bool == true }) else { return }
-        let infos = listed.filter { $0[kCGWindowNumber as String] as? CGWindowID != window.id }
+        guard list.contains(where: { WindowList.id($0) == window.id }) else { return }
+        let infos = WindowList.above(window.id, in: list), above = infos.compactMap(WindowList.id)
         giveWay(window, above: above, infos: infos, now: now)
         if let lift = window.lift {
             // Vignette's own panels at the normal level, such as the answer's dismiss button, are not
@@ -324,6 +351,7 @@ extension LiveWindows {
         }
         if !inPlace {
             window.overlay.order(.above, relativeTo: Int(window.id))
+            orderChanged()
             window.reorders += 1
             giveWay(window, now: now, wasBehind: !above.contains(mine))
         }

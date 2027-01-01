@@ -96,7 +96,7 @@ final class SentPinsTrip {
         return true
     }
 
-    /// The comment has the pins `sent` now, and the person sent it at `since` or still writes it. False when they do not fly.
+    /// The comment has the pins `sent` now, sent at `since` or still being written. False when they do not fly.
     func change(to sent: [LiveInk.SentPin], since: CFTimeInterval?) -> Bool {
         guard case .ready = phase, copies?.coverTheScreens == true, motion > 0, sent.allSatisfy({ $0.tint != nil }) else { return false }
         if sent.map(\.entry.number) == self.sent.map(\.entry.number) { copies?.willMove(sent.count) } else { copies?.drawAgain() }
@@ -107,8 +107,8 @@ final class SentPinsTrip {
 
     private func run() { SentPinsClock.shared.run(self) { [weak self] in self?.step(at: $0) ?? [] } }
 
-    /// The comment is on disk, and its pins land in `tint`: they leave as soon as their card has a place and their copies are drawn. False when
-    /// they do not fly, so they fade where they are.
+    /// The comment is on disk, and its pins land in `tint`. They leave once their card has a place, their copies are drawn and
+    /// the popover is gone. False: they fade in place.
     func takeOff(landingTint tint: PinGel.Tint) -> Bool {
         flight.landingTint = tint
         guard copies != nil || getReady() else {
@@ -221,7 +221,7 @@ final class SentPinsTrip {
         guard areDrawn else { return }
         if since == nil, !madeSpares { return SentPinsClock.shared.afterStep { [self] in rest() } }
         if turnsBackOnceReady { return SentPinsClock.shared.afterStep { [self] in turnBack() } }
-        guard let mayLeaveSince else { return }
+        guard let mayLeaveSince, now - (since ?? 0) >= PopoverMotion.clearTime else { return }
         guard tip != nil else {
             if now - mayLeaveSince > Self.longestWait {
                 SentPinsClock.shared.afterStep { [self] in

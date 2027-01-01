@@ -35,7 +35,7 @@ extension LiveWindows {
 
     /// The same as the windows lie now, once the overlay changed its place among them.
     func giveWay(_ window: Tracked, now: CFTimeInterval, wasBehind: Bool = false) {
-        let above = WindowList.ids(above: window.id)
-        giveWay(window, above: above, infos: WindowList.describe(above), now: now, wasBehind: wasBehind)
+        let infos = WindowList.above(window.id, in: windowList())
+        giveWay(window, above: infos.compactMap(WindowList.id), infos: infos, now: now, wasBehind: wasBehind)
     }
 }

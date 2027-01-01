@@ -69,10 +69,10 @@ enum ReplyContent {
     /// couldn't answer.", "Claude's usage limit…") goes on from the name already in the row instead of
     /// repeating it. "Claude Code isn't signed in." names something else and follows a dot.
     static func row(answerer: String, notice: String?) -> NSAttributedString {
-        let row = NSMutableAttributedString(string: answerer, attributes: [.font: NoteLayout.labelFont, .foregroundColor: NSColor.secondaryLabelColor])
+        let row = NSMutableAttributedString(string: answerer, attributes: [.font: NoteLayout.labelFont, .foregroundColor: NoteLayout.quietColor])
         if let notice = shown(notice) {
             let predicate = subjectIs(answerer, of: notice) ? String(notice.dropFirst(answerer.count)) : nil
-            row.append(NSAttributedString(string: predicate ?? "  ·  \(notice)", attributes: [.font: noticeFont, .foregroundColor: NSColor.secondaryLabelColor]))
+            row.append(NSAttributedString(string: predicate ?? "  ·  \(notice)", attributes: [.font: noticeFont, .foregroundColor: NoteLayout.quietColor]))
         }
         return row
     }
@@ -84,7 +84,7 @@ enum ReplyContent {
     }
 
     static func words(_ text: String) -> NSAttributedString {
-        NSAttributedString(string: text, attributes: [.font: wordsFont, .foregroundColor: NSColor.labelColor])
+        NSAttributedString(string: text, attributes: [.font: wordsFont, .foregroundColor: NoteLayout.wordsColor])
     }
 
     static func wordsSize(_ text: String, wrap: CGFloat) -> CGSize {
@@ -122,7 +122,7 @@ final class ReplyView: NSView {
         question.cell?.truncatesLastVisibleLine = true
         logo.imageScaling = .scaleProportionallyUpOrDown
         name.font = NoteLayout.labelFont
-        name.textColor = .secondaryLabelColor
+        name.textColor = NoteLayout.quietColor
         name.wantsLayer = true
         question.setAccessibilityLabel("Your question")
         logo.setAccessibilityElement(false)
@@ -148,7 +148,7 @@ final class ReplyView: NSView {
             if question.stringValue != quote ?? "" { question.stringValue = quote ?? "" }
             question.frame = frame
         }
-        let questionColor: NSColor = text.isEmpty ? .labelColor : .secondaryLabelColor
+        let questionColor: NSColor = text.isEmpty ? NoteLayout.wordsColor : NoteLayout.quietColor
         if question.textColor != questionColor {
             if fade > 0 { question.layer?.add(Self.crossFade(fade), forKey: "colour") }
             question.textColor = questionColor
@@ -194,9 +194,6 @@ final class ReplyView: NSView {
     private final class Drawn: NSView {
         var text: NSAttributedString? { didSet { needsDisplay = true } }
         override var isFlipped: Bool { true }
-        /// Blended with the glass as the question's label is, or over a dark window the answer drew
-        /// lighter than the greyed question above it.
-        override var allowsVibrancy: Bool { true }
         override func draw(_ dirtyRect: NSRect) { text?.draw(with: bounds, options: ReplyContent.measuring) }
     }
 }

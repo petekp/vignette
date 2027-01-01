@@ -22,7 +22,7 @@ extension LiveInk {
         if placed || !wasUp { keepPinsOverVeil(for: mark.id) }
         guard placed else { return }
         let app = window(of: mark.id).flatMap(windows.target(id:))?.pid
-        veil.liftOnceAway(from: mark.id, pinnedOn: app, returningTo: FocusReturn.shared.previousApp?.processIdentifier)
+        veil.liftOnceAway(from: mark.id, pinnedOn: app, returningTo: FocusReturn.shared.previousAppID)
     }
 
     private static func box(of mark: Mark) -> LiveVeilOpening.Box? {
@@ -34,9 +34,10 @@ extension LiveInk {
     private func otherBoxes(than pin: Mark.ID) -> [LiveVeilOpening.Box] {
         let drawn = Set(pins.unsent.filter { $0.id != pin && $0.taken == nil }.map(\.id))
         guard !drawn.isEmpty else { return [] }
+        let list = windowList
         return shownMarks.filter { mark in
             guard drawn.contains(mark.id) else { return false }
-            return windows.window(of: mark.id).map { $0 == windows.target(under: LiveWindows.point(of: mark))?.id } ?? true
+            return windows.window(of: mark.id).map { $0 == windows.target(under: LiveWindows.point(of: mark), among: list)?.id } ?? true
         }.compactMap(Self.box(of:))
     }
 
@@ -81,7 +82,7 @@ extension LiveInk {
     private func keepPinsOverVeil(for pin: Mark.ID) {
         guard veil.pin == pin else { return }
         veil.onGone = { [weak self] in self?.windows.sinkFromVeil() }
-        windows.riseOverVeil(pin, and: Set(pins.unsent.map(\.id)))
+        windows.riseOverVeil(pin, and: Set(pins.unsent.map(\.id)), among: windowList)
     }
 
     /// A panel comes up in front of its level, where the surfaces that hold pins on no window are.

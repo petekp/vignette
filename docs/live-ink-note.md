@@ -2,7 +2,7 @@
 
 The comment field on a person's pin, which the code calls the note (`LiveNotePopover`): where it hangs, its target, how it is sent, and speaking into it. Which pin it is on, and what Return and a click do, are in `docs/live-ink-pins.md`. The rest of live ink's rules, and which file owns which part, are in `docs/live-ink.md`.
 
-- There is one field for all the unsent pins, a macOS popover. It opens on a pin as the pin is placed, with
+- There is one field for all the unsent pins, a popover (`docs/rules/comment-popovers.md`). It opens on a pin as the pin is placed, with
   the keys, while the chord is still held. Placing or clicking another pin keeps its words on the pin it
   leaves, shows the other's, keeps its target, and slides it on a spring, as a reply slides between stops.
   The field leaves when its pins are sent, when Esc closes it, when the last unsent
@@ -24,11 +24,10 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   are both a `HangingPopover`, which owns where a popover hangs: its host view, edge and mark, the
   slide, the fade with its mark, and showing it again when its window comes back. It follows the system's
   appearance. Its views and its popover are made ahead (`NoteAhead.makeReady`), as live ink turns on and 1 s after
-  each field opens, so the first pin does not also load their fonts. AppKit takes 20 ms to show a popover, so it is shown
-  a turn after the Comment cursor (`ui.liveInkFieldDelay`), but not in a hold's first 0.15 s (`NoteAhead.earliest`), at alpha 0 and passing the pointer through, and the pin only
-  moves it into place. A press before then opens a field that was not shown ahead, since showing it as the keys go down
-  would hold up a quick press. Its field refuses the keys until the comment takes it (`NoteAhead.take`): a popover makes its window key as it
-  shows when a view in it accepts them. `stopInking` hides it, so every end of the hold does. Its window is a non-activating panel, so its field takes the keys while the app the
+  each field opens, so the first pin does not also load their fonts. It starts with the last comment's prompt and target (`NoteAhead.last`). Its first glass takes 10 ms, so it is shown
+  a turn after the Comment cursor (`ui.liveInkFieldDelay`), but not in a hold's first 0.15 s (`NoteAhead.earliest`), out of sight and passing the pointer through, and it only
+  grows out of the pin. A press before then opens a field that was not shown ahead, since showing it as the keys go down
+  would hold up a quick press. Its field refuses the keys until the comment takes it (`NoteAhead.take`). `stopInking` hides it, so every end of the hold does. Its window is a non-activating panel, so its field takes the keys while the app the
   person was in stays in front. Closing it while it has them gives the keys back at once
   (`letGoOfKeys`), because AppKit counts Vignette as active while the field has them. A press with
   Control held makes Vignette the frontmost app even on a non-activating panel (measured on macOS 15:
@@ -53,9 +52,9 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   0 in the commit that shows the conversation, because two glass popovers over each other darken for
   the frame they share. On the screen the person's words stay in a popover and never turn into a
   drawn note; a card still draws them as a note tag.
-- A note sent to a session has no conversation to hand over to (`LiveInk+NoteHandover.swift`). It stays as it was
-  when Return was pressed, and leaves once, with its pins, as they become a card (`docs/live-ink-sessions.md`,
-  `LiveMarksLayer.popoverLeave`). It settles only when the session has not taken it within 0.5 s
+- A note sent to a session has no conversation to hand over to (`LiveInk+NoteHandover.swift`). It shrinks back into its
+  pin at Return, ahead of its pins, which fly to their card once it is gone (`PopoverMotion.leavingPace`, `clearTime`,
+  `docs/live-ink-sessions.md`). With no pins to fly it stays as it was, and settles only when the session has not taken it within 0.5 s
   (`LiveNotePopover.quickSend`), and its glass keeps the look it had with the keys until then, so that a quick send changes nothing before it leaves. When the send is refused, the
   conversation takes the note's place first, and then says why under the words.
 - An `@` typed where a word would start lists the sessions and picks the target by name, by the rules of the
@@ -90,13 +89,10 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   screen and of the cards in Vignette's own stack (`LiveInk.cardFrames`). It may cover the window's text,
   because a field away from its pin reads as being about something else.
   The popover is a window of its own, so it may hang past the window's edge onto the rest of the
-  visible screen. AppKit flips a popover whose side has no room, without knowing where the pins are, so
-  Vignette chooses the side before the popover shows. Below or above its anchor, AppKit also slides the body sideways to
-  keep the popover's window inside the visible frame. The window reaches 13 pt past the body
-  (measured on macOS 15). `PopoverPlace.body` slides it the same way, so the layout knows where the
-  body lands. While the window moves or changes size, the comment and a reply keep to the screen their pin is on
+  visible screen. Its side is chosen before it shows. Below or above its anchor, the body slides sideways to stay on
+  the visible screen (`PopoverPlace.body`), so the layout knows where it lands. While the window moves or changes size, the comment and a reply keep to the screen their pin is on
   (`HangingPopover.keepOnScreen`, `PopoverPlace.side`). Each slides along its side, and fades over to another side
-  when its own has no room, or when its arrow comes within 28 pt of its corner, where macOS draws the arrow bent.
+  when its own has no room, or when its arrow comes within 28 pt of its corner.
   It goes back once its first side has 24 pt to spare, so it does not go back and forth. When the pin is off
   every screen, it goes along with its window.
   The comment and a reply go out of sight whole while a sheet, list, popover or menu of the window's app lies over any part of them, since
@@ -104,8 +100,8 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   them, as fading would show them over it first. A comment in use stays:
   one that has the keys, has its menu open or takes down what the person says, and a reply while the person types in the
   field under it. Each comes back, with its words and caret, 0.5 s after that window has gone and after the last key in that app, so a
-  list of suggestions that closes between two letters does not bring it back. A scene with no screen keeps the note inside its room, and there AppKit would not
-  slide it, so the arrow moves along the mark's side to where the body fits (`PopoverPlace.hung`).
+  list of suggestions that closes between two letters does not bring it back. A scene with no screen keeps the note inside its room, and there the
+  body does not slide, so the arrow moves along the mark's side to where the body fits (`PopoverPlace.hung`).
   Setup's live ink page uses this, and it plays a real note with no hand, hung from its pin by
   `LiveAnswerLayout.fieldHang`. The page hangs it through
   its stage's `LiveMarksLayer.hang` with `takingKeys: false`, so the setup window keeps the keys,

@@ -3,8 +3,7 @@ import AppKit
 extension EditorView {
     func showComposer(_ composer: EditorCore.Composer?) {
         guard let composer, let pin = core.pin(composer.pin), let around = surroundings(of: pin.id, in: core.pinPlacement) else {
-            pinUI.composer?.close()
-            pinUI.composer = nil
+            closeComposer()
             return
         }
         let live = pinUI.live?(pin) ?? PinLiveComments()
@@ -14,12 +13,26 @@ extension EditorView {
             if openedAgain { bringIntoViewSoon(open) }
             return
         }
-        pinUI.composer?.close()
+        closeComposer()
+        if let closing = pinUI.closing, closing.pin == pin.id, closing.reopen(pin, composer: composer, live: live, around: around) {
+            (pinUI.composer, pinUI.closing) = (closing, nil)
+            return
+        }
         let popover = PinPopover(pin: pin, composer: composer, live: live, send: { [weak self] input in self?.handle(.composer(input)) },
                                  zoom: { [weak self] request in self?.onZoom?(request) })
         pinUI.composer = popover
         popover.open(around, over: self)
         bringIntoViewSoon(popover)
+    }
+
+    private func closeComposer() {
+        guard let popover = pinUI.composer else { return }
+        pinUI.composer = nil
+        pinUI.closing = popover
+        popover.close { [weak self, weak popover] in
+            guard let self, pinUI.closing === popover else { return }
+            pinUI.closing = nil
+        }
     }
 
     /// Its pin was opened while out of view. The picture moves a turn later, once the core has finished.
@@ -67,9 +80,11 @@ extension EditorView {
         let toView = toView
         func fromScreen(_ rect: NSRect) -> CGRect { convert(window.convertFromScreen(rect), from: nil) }
         let others = placement.drops.filter { $0.id != id }.map(\.square) + placement.clusters.map(\.frame)
+        let hasRing = core.selection.contains(id) && core.areaPinCorners?.pin.id != id
         return PinPopoverPlace.Surroundings(
             screen: (window.screen ?? NSScreen.main).map { fromScreen($0.visibleFrame) } ?? bounds, frame: bounds,
-            teardrop: drop.square.applying(toView), orientation: drop.orientation, pin: drop.tip.applying(toView), area: drop.area?.applying(toView),
+            teardrop: drop.square.applying(toView), orientation: drop.orientation, pin: drop.tip.applying(toView),
+            ring: hasRing ? core.markStyle.pin.gelRingReach : 0, area: drop.area?.applying(toView),
             blocks: (pinUI.neighbours?() ?? []).map(fromScreen),
             otherPins: others.map { $0.applying(toView).intersection(bounds) }.filter { !$0.isEmpty })
     }

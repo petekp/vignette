@@ -1,5 +1,7 @@
 # Live ink's popovers close with an eased fade
 
+Status: superseded by ADR 0048, 2026-12-31.
+
 `docs/rules/motion.md` says AppKit animations use `Tween`'s spring curve, so that an interrupted motion
 keeps its velocity. Live ink's popovers are an exception when they close. `LiveNotePopover.fadeAway`
 and `LiveReplyPopover.close` fade the window's alpha to 0 with `NSAnimationContext` on an ease-in

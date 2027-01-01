@@ -7,7 +7,7 @@ final class LiveScreenshotPickTests: XCTestCase {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let surface = LiveInkOverlay(screen: screen, display: CGMainDisplayID())
         let veil = LiveVeilPanel(screen: screen)
-        let overlay = WindowOverlay(target: 1)
+        let overlay = WindowOverlay()
         defer { [surface, veil, overlay].forEach { $0.close() } }
         for window in [surface, veil, overlay] {
             XCTAssertTrue(window.isPassedOverInWindowScreenshots, "\(type(of: window))")
@@ -18,7 +18,7 @@ final class LiveScreenshotPickTests: XCTestCase {
     }
 
     @MainActor
-    func testAWindowScreenshotPassesOverAPopoverEachTimeAppKitShowsIt() throws {
+    func testAWindowScreenshotPassesOverAPopoverEachTimeItIsShown() throws {
         let host = NSPanel(contentRect: CGRect(x: 200, y: 200, width: 300, height: 200), styleMask: [.borderless, .nonactivatingPanel],
                            backing: .buffered, defer: false)
         host.isReleasedWhenClosed = false
@@ -26,19 +26,18 @@ final class LiveScreenshotPickTests: XCTestCase {
         defer { host.close() }
         let view = try XCTUnwrap(host.contentView)
         let hanging = HangingPopover()
-        hanging.popover.animates = false
-        hanging.popover.contentViewController = NSViewController()
-        hanging.popover.contentViewController?.view = NSView(frame: CGRect(x: 0, y: 0, width: 80, height: 30))
+        hanging.content = NSView()
+        hanging.resize(to: CGSize(width: 80, height: 30))
         for edge in [PopoverPlace.Edge.below, .above] {
             let place = PopoverPlace(at: .zero, edge: edge, body: .zero, foot: .zero)
             hanging.hang(from: view, at: CGRect(x: 100, y: 100, width: 10, height: 10), place: place, animated: false)
             XCTAssertTrue(try XCTUnwrap(hanging.window).isPassedOverInWindowScreenshots, "\(edge)")
         }
-        hanging.popover.close()
+        hanging.takeDown()
         hanging.hang(from: view, at: CGRect(x: 100, y: 100, width: 10, height: 10),
                      place: PopoverPlace(at: .zero, edge: .above, body: .zero, foot: .zero), animated: false)
         XCTAssertTrue(try XCTUnwrap(hanging.window).isPassedOverInWindowScreenshots)
-        hanging.popover.close()
+        hanging.takeDown()
     }
 
     @MainActor

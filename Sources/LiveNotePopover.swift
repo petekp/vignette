@@ -15,10 +15,10 @@ import AppKit
 /// and working sessions follow the responders in its list.
 /// Clicking it or Down Arrow opens the list.
 ///
-/// A popover's window is a non-activating panel, so its field takes the keys while the app the person
+/// Its window is a non-activating panel, so its field takes the keys while the app the person
 /// was in stays frontmost. AppKit still counts Vignette as active while the field has them, and a press
 /// with Control held, as the chord's is, makes Vignette frontmost, so closing hands them back through
-/// `FocusReturn` at once (`letGoOfKeys`) rather than when AppKit's fade ends.
+/// `FocusReturn` at once (`letGoOfKeys`) rather than when its panel has gone.
 @MainActor
 final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     /// The words asked with, trimmed, the target, and the title a card sent to it shows (`send`).
@@ -55,7 +55,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var choice: TargetChoice
 
     let hanging: HangingPopover
-    private var popover: NSPopover { hanging.popover }
     let content: NoteContent
     let search = FieldAtSearch(list: LiveNotePopover.sessionList)
     /// One for every comment: it outlasts the comment it fades out with, and is made ahead (`NoteAhead.makeReady`).
@@ -82,10 +81,10 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     var sessions: [AgentDestination] = []
     private(set) var closing = false
     var promptWaiting: Task<Void, Never>?
-    /// Waiting to look as the conversation does before handing over to it, which `fadeAway` can stop.
+    /// Waiting to look as the conversation does before handing over to it, which `close` can stop.
     private var handingOver = false
     var revealed = false
-    /// Sent: the words stay, the keys are let go, and only the handover or `fadeAway` closes it.
+    /// Sent: the words stay, the keys are let go, and only the handover or `close` takes it away.
     private(set) var sent = false
     /// The target's menu is up. It takes the keys while it is, and `popUp` returns when it closes.
     var menuOpen = false
@@ -95,12 +94,16 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     /// what it was placed clear of.
     static var placementSize: CGSize { NoteLayout.size(lines: 3) }
 
-    /// A note for `place`, in global top-left points, which shows once hung (`hang`) and revealed (`reveal`).
-    init(at place: PopoverPlace, target: Target = .responder(.claude), facts: DestinationChoice.NoteFacts = .init()) {
+    /// A note for `place`, in global top-left points, which shows once hung (`hang`) and revealed (`reveal`). Given what `offer` and
+    /// `setSessions` would tell it next, it words its prompt and its button once.
+    init(at place: PopoverPlace, target: Target = .responder(.claude), facts: DestinationChoice.NoteFacts = .init(),
+         offering offers: (responders: [Responder], conversing: AgentClient?)? = nil, sessions listed: DestinationChoice.Candidates? = nil) {
         self.place = place
         self.target = target
         choice = TargetChoice(starting: target, facts: facts)
-        (hanging, content) = NoteAhead.take()
+        if let offers { (responders, conversing) = offers }
+        if let listed { _ = choice.take(listed) }
+        (hanging, content) = NoteAhead.take(at: place)
         super.init()
         content.field.delegate = self
         search.host = self
@@ -108,8 +111,10 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         content.onCommandReturn = { [weak self] in self?.sendFromMessage(command: true) }
         content.onCommandW = { [weak self] in self?.closeAsEscapeDoes() }
         content.session.onClick = { [weak self] in self?.showTargets() }
-        show(target)
-        popover.contentSize = content.layOut()
+        let start = choice.resolve(conversing: conversing, responders: responders)
+        sessions = start?.sessions ?? []
+        show(start?.target ?? target)
+        hanging.resize(to: content.layOut())
     }
 
     /// Hangs it from `rect` in `host`, which is `place` on the screen. The first time, it opens there
@@ -119,29 +124,23 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     func hang(from host: NSView, at rect: CGRect, place: PopoverPlace, takingKeys: Bool = true) {
         guard !closing else { return }
         self.place = place
-        let key = NSApp.keyWindow
-        guard hanging.hang(from: host, at: rect, place: place, animated: revealed) == .shown else { return }
-        // A popover's window takes the keys as it shows, so they go back to the window that had them,
-        // and its field gives up the caret, which it draws while its parent window is key.
-        if !takingKeys, key !== content.window {
-            content.window?.makeFirstResponder(nil)
-            key?.makeKey()
-            hanging.coversLightGlass = NSApp.keyWindow !== content.window
-        }
-        // Shown again after AppKit closed it with its ink's window, it waits for a click or the chord.
+        let hung = hanging.hang(from: host, at: rect, place: place, animated: revealed), isTakenBack = hung == .moved && !opened
+        guard hung == .shown || isTakenBack else { return }
+        if !takingKeys, NSApp.keyWindow !== content.window { hanging.coversLightGlass = true }
+        // Shown again after it went with its ink's window, it waits for a click or the chord.
         watchWindow(takingKeys: takingKeys && !opened && !standsAside)
         opened = true
     }
 
     private var opened = false
 
-    /// Watches its window, each time AppKit shows it, for the keys coming and going, and takes them when
+    /// Watches its window, each time it is shown, for the keys coming and going, and takes them when
     /// `takingKeys`.
     private func watchWindow(takingKeys: Bool) {
         guard let window = content.window else { return }
         if takingKeys {
             takesKeys(window)
-            window.makeFirstResponder(content.field)
+            content.focusField()
             restoreCaret()
         }
         stopWatching()
@@ -178,22 +177,21 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
 
     /// Fades the window to what it should show, over `duration`.
     private func fade(over duration: CFTimeInterval) {
-        if hanging.fade(to: revealed ? opacity : 0, duration: duration) { watchWindow(takingKeys: false) }
+        if hanging.fade(to: opacity, duration: duration) { watchWindow(takingKeys: false) }
     }
 
     var sessionCount: Int { sessions.count }
 
     /// Shows where it hangs, with its ink.
-    var isShown: Bool { !closing && revealed && opacity > 0 && !hanging.isHidden && popover.isShown }
+    var isShown: Bool { !closing && revealed && opacity > 0 && !hanging.isHidden && hanging.isShown }
 
     /// Takes the keys back, with the caret where it was, as a click on it does.
     func takeKeys() {
-        guard !closing, !sent, !standsAside, popover.isShown, let window = content.window else { return }
+        guard !closing, !sent, !standsAside, hanging.isShown, let window = content.window else { return }
+        // AppKit selects all the words of the first field in a window it shows.
+        let isFirstTime = caret == nil && !window.isKeyWindow
         takesKeys(window)
-        if window.firstResponder !== content.field.currentEditor() {
-            window.makeFirstResponder(content.field)
-            restoreCaret()
-        }
+        if content.focusField() || isFirstTime { restoreCaret() }
     }
 
     private func restoreCaret() {
@@ -211,20 +209,21 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         resolve()
     }
 
-    /// Fades out without a word to the callbacks, giving the keys back when it has them.
+    /// Closes without a word to the callbacks. A comment opened where it hangs before it has gone takes its popover (`NoteAhead`).
     func dismiss() {
         guard !closing else { return }
-        fadeAway()
-        letGoOfKeys()
+        close()
+        NoteAhead.left(hanging)
     }
 
     // MARK: Placing
 
-    /// Shows the note where it hangs, fading in.
+    /// Shows the note where it hangs, growing out of its pin.
     func reveal() {
         guard !revealed, !closing, content.window != nil else { return }
         revealed = true
-        fade(over: HangingPopover.fadeIn * Settings.shared.motionScale)
+        NoteAhead.opened(content)
+        hanging.open()
         Log.write("[live-ink] note shown edge=\(place.edge)")
     }
 
@@ -261,7 +260,6 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         voice?.yield()
         content.field.isEditable = false
         content.field.isSelectable = false
-        hanging.coversLightGlass = true
         letGoOfKeys()
         settledAt = CACurrentMediaTime() + settleDelay + Self.settleDuration * Settings.shared.motionScale
         guard settleDelay > 0 else { return settle() }
@@ -275,6 +273,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     /// Settles into the look of the conversation's row, with the thinking light round the rim.
     private func settle() {
         content.settle(duration: Self.settleDuration * Settings.shared.motionScale)
+        hanging.coversLightGlass = true
         placeLight()
         content.light.think(true)
     }
@@ -302,16 +301,13 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
             // In the commit that shows the conversation, since the two glasses over each other darken.
             // The window goes once the display has shown that.
             hanging.vanish()
-            removal.start(on: content.window?.screen) { [self] in
-                popover.close()
-            }
+            removal.start(on: content.window?.screen) { [self] in hanging.takeDown() }
         }
     }
 
-    /// Fades out where it is, with nothing to take its place, after `delay` and over `duration`, or
-    /// over its own short fade. A handover still waiting for the note to settle is called off. `gone`
-    /// runs once it is off the screen.
-    func fadeAway(after delay: CFTimeInterval = 0, over duration: CFTimeInterval? = nil, then gone: (() -> Void)? = nil) {
+    /// Gives the keys back when it has them, and shrinks back into its pin, with nothing to take its place, after `delay`. A handover still waiting for the note
+    /// to settle is called off. `gone` runs once it is off the screen.
+    func close(after delay: CFTimeInterval = 0, pace: Double = 1, then gone: (() -> Void)? = nil) {
         guard !closing || handingOver else {
             gone?()
             return
@@ -322,32 +318,15 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         dropVoice()
         stopWatching()
         hanging.stop()
-        let popover = popover
-        let duration = duration ?? HangingPopover.fadeOut * Settings.shared.motionScale
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [content] in
-            guard let window = content.window, duration > 0, window.alphaValue > 0 else {
-                popover.close()
-                gone?()
-                return
-            }
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = duration
-                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-                window.animator().alphaValue = 0
-            } completionHandler: {
-                MainActor.assumeIsolated {
-                    popover.close()
-                    gone?()
-                }
-            }
-        }
+        letGoOfKeys()
+        hanging.close(after: delay, pace: pace, then: gone)
     }
 
     /// Lays the thinking light round the body, starting under the arrow.
     private func placeLight() {
         guard let body = globalFrame else { return }
         let dark = content.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        content.light.place(content.bounds, start: RimLight.start(of: body, hungFrom: hanging.hungFrom ?? place.at, edge: hanging.side ?? place.edge), dark: dark)
+        content.light.place(CGRect(origin: .zero, size: body.size), start: RimLight.start(of: body, hungFrom: hanging.hungFrom ?? place.at, edge: hanging.side ?? place.edge), dark: dark)
     }
 
     /// Gives the keys back to where the person was, now rather than when the window goes, when it has
@@ -369,7 +348,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
 
     /// macOS swaps the glass for a darker one in one frame as the keys go.
     private func fadeGlass() {
-        guard revealed else { return }
+        guard revealed, !closing else { return }
         hanging.fadeLook(after: settleDelay, over: (sent ? Self.settleDuration : Self.focusFade) * Settings.shared.motionScale)
     }
 

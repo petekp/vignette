@@ -116,7 +116,7 @@ extension PinPopover {
         let oneLine = NSMutableParagraphStyle()
         oneLine.lineBreakMode = .byTruncatingTail
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: Settings.shared.data.ui.pinWordsFont, .foregroundColor: NSColor.secondaryLabelColor,
+            .font: Settings.shared.data.ui.pinWordsFont, .foregroundColor: MessageTextField.placeholderColor,
             .paragraphStyle: oneLine,
         ]
         if !oldWasHidden, let old = field.placeholderAttributedString { PopoverFade.fadeOut(old, like: field, over: duration) }

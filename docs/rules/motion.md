@@ -12,13 +12,13 @@ How every animation moves, and where a display link comes from.
   script wants. Every SwiftUI animation is a spring made by `Anim.spring` (`slideInCurve` "spring"
   included), and the AppKit tweens use `Tween`'s spring curve: an interrupted motion keeps its
   velocity and blends into the new target. These ease instead: live ink's Core
-  Animation layers and its popovers' fades (ADR 0027 says why for a closing popover), the fade-in of
-  the panel that holds an answer's buttons (`LiveAnswerActions`), the note's target and return key
-  moving to their row (`NoteContent.layOut`), the toolbar's words giving way
+  Animation layers, the fade-in of
+  the panel that holds an answer's buttons (`LiveAnswerActions`), the toolbar's words giving way
   (`ToolbarView.words`, `nameSwap`), a mark's draw-on (`ShapeMarkLayer.drawOn`), a sent note's pins flying to its card, whose places are a function of time so the flight can be played backwards (`SentPinsMotion.travelled`), until the springs that land the first take it over (`SentPinsLanding`), the pin popover's
   field growing or losing a line, which eases out on whole points (`PinPopoverColumn`,
   `docs/rules/pin-popover.md`), the menu bar intro, the menu bar icon's crossfade (`setIcon`), and
   the card slide-in's eased choices for `ui.slideInCurve` (`Anim.swiftUI`).
+  A comment's popover opens and closes on seven springs (`comment-popovers.md`).
   The light in a comment's tag (`TagLight`) arrives and leaves on springs, and between them moves at a steady speed
   that `ui.motion` does not scale. At 0, and with Reduce Motion, it fades to one even level instead of moving.
   As an `@` search starts and ends, only the caret moves, between the message field and the session control on a 0.3 s spring

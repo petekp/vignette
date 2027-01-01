@@ -24,6 +24,16 @@ final class LiveWindows {
     var drawnExtent: ((Mark) -> CGRect?)?
 
     var windows: [CGWindowID: Tracked] = [:]
+    /// The overlay of the next window to get a mark, made while the chord is held (`readySpare`).
+    var spare: WindowOverlay?
+    /// The window list as this tick read it (`windowList`).
+    var tickList: [[String: Any]]?
+    var isTicking = false
+    /// The window list as a pin is placed, read once (`LiveInk.placePin`). Nil at any other time.
+    var listAtRelease: [[String: Any]]?
+    /// A mark was placed from a list read since the last tick, so the next one looks at nothing: what it would read waits until
+    /// the window server has ordered the mark's overlay.
+    var hasJustPlaced = false
     var link: ScreenLink?
     var monitors: [Any] = []
     var observers: [(NotificationCenter, Any)] = []
@@ -31,7 +41,7 @@ final class LiveWindows {
     /// the window list alone would see only at the next tick, a tenth of a second later at rest.
     var watchers: [pid_t: AXObserver] = [:]
     /// Until when the tick runs at the display's rate: something may be moving a window.
-    var activeUntil: CFTimeInterval = 0
+    var activeUntil: CFTimeInterval = 0 { didSet { if activeUntil > oldValue { link?.rate = .default } } }
     var lastIdleTick: CFTimeInterval = 0
     var buttonDown = false
     /// Until when no overlay floats for being clear: another window is coming forward.
@@ -74,13 +84,13 @@ final class LiveWindows {
         /// It moved since it last came to rest.
         var moved = false
 
-        init(id: CGWindowID, pid: pid_t, app: String?, frame: CGRect, host: NSWindow?) {
+        init(id: CGWindowID, pid: pid_t, app: String?, frame: CGRect, host: NSWindow?, overlay: WindowOverlay = WindowOverlay()) {
             self.id = id
             self.pid = pid
             self.app = app
             self.frame = frame
             self.host = host
-            overlay = WindowOverlay(target: id)
+            self.overlay = overlay
             queue = DispatchQueue(label: "live-ink.window.\(id)", qos: .userInitiated)
         }
     }
@@ -109,21 +119,6 @@ final class LiveWindows {
     private static func shows(_ pin: Placed, on window: Tracked) -> Bool { isDrawn(pin, on: window) && !pin.aside }
 
     // MARK: Marks
-
-    /// The window under `point`, when it is one marks can be pinned to.
-    func target(under point: CGPoint) -> Target? { Self.window(under: point) }
-
-    /// The window `id`, while it has marks or is on screen.
-    func target(id: CGWindowID) -> Target? { existing(id: id).flatMap { windows[id] != nil || $0.onScreen ? $0 : nil } }
-
-    /// The window `id` until it closes, out of sight too.
-    func existing(id: CGWindowID) -> Target? {
-        if let window = windows[id] { return Target(id: id, pid: window.pid, app: window.app, frame: window.frame, onScreen: window.onScreen) }
-        guard let info = WindowList.describe([id]).first, let pid = info[kCGWindowOwnerPID as String] as? pid_t,
-              let frame = WindowList.bounds(info) else { return nil }
-        return Target(id: id, pid: pid, app: info[kCGWindowOwnerName as String] as? String, frame: frame,
-                      onScreen: info[kCGWindowIsOnscreen as String] as? Bool ?? false)
-    }
 
     /// Puts `mark`, in global top-left points, on `target`, at its offset from the window's top-left.
     func pin(_ mark: Mark, to target: Target) { pin([(mark, target)]) }
@@ -335,10 +330,13 @@ final class LiveWindows {
     // MARK: Windows
 
     private func tracked(_ target: Target) -> Tracked {
-        if let window = windows[target.id] { return window }
+        if let window = windows[target.id] {
+            follow(window, to: target.frame)
+            return window
+        }
         let host = target.pid == ProcessInfo.processInfo.processIdentifier
             ? Self.titledWindows().first { CGWindowID($0.windowNumber) == target.id } : nil
-        let window = Tracked(id: target.id, pid: target.pid, app: target.app, frame: target.frame, host: host)
+        let window = Tracked(id: target.id, pid: target.pid, app: target.app, frame: target.frame, host: host, overlay: takeSpare())
         windows[target.id] = window
         // Vignette's own window moves its child with it.
         if host == nil { watch(window) }
@@ -351,6 +349,7 @@ final class LiveWindows {
     /// Puts the overlay just above its window, at the normal level, or back on its own window as its
     /// child.
     func orderAbove(_ window: Tracked) {
+        orderChanged()
         if let host = window.host {
             if window.overlay.parent !== host { host.addChildWindow(window.overlay, ordered: .above) }
             return

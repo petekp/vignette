@@ -6,6 +6,8 @@ import Combine
 final class EditorPinUI: NSObject {
     let pins = EditorPins()
     var composer: PinPopover?
+    /// The one that closed last, until it is off the screen: its pin opened again before then turns it round.
+    var closing: PinPopover?
     /// A drag runs with the popover open: a resize of its pin's area, which took the keys from its field.
     var resizingOpenPin = false
     /// What the pins showed as the editor parked. They keep their outlines and their places in front until its window is hidden.

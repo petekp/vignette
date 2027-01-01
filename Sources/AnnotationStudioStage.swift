@@ -110,7 +110,7 @@ final class AnnotationStudioStage: NSView {
 
     /// Takes the comment field away, as the window closes.
     func close() {
-        note?.fadeAway()
+        note?.close()
         note = nil
         noteWords = nil
         lastTime = nil
@@ -176,14 +176,14 @@ final class AnnotationStudioStage: NSView {
         guard let words else {
             if let note {
                 if sent { note.send() }
-                note.fadeAway(after: sent ? Self.sentShows : 0)
+                note.close(after: sent ? Self.sentShows : 0)
             }
             note = nil
             noteWords = nil
             return
         }
         if let note, notePin != pin {
-            note.fadeAway()
+            note.close()
             self.note = nil
             noteWords = nil
         }
