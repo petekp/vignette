@@ -55,6 +55,7 @@ final class PopoverPressCatcher: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         let kind = NSEvent.EventTypeMask(type: event.type), isReleased = Self.released.contains(kind)
         guard isReleased || Self.pressed.union(Self.dragged).contains(kind) else { return super.sendEvent(event) }
+        if Self.pressed.contains(kind) || popover == nil { press = [] }
         if let handed = event.handed(to: popover) { press.append(handed) }
         guard isReleased else { return }
         // Each goes in front of the last, and all of them in front of what is typed next.

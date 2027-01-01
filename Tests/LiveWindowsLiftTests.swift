@@ -250,22 +250,21 @@ final class LiveWindowsLiftTests: XCTestCase {
 
     @MainActor
     func testACommentOnAWindowOpenedAgainWhileItsPopoverClosesTurnsThatOneRound() throws {
-        let pin = UUID(), windows = LiveWindows(), host = titled(.normal), tracked = track(pin, on: host, in: windows)
+        let liveInk = LiveInk(mayInk: { true }), host = titled(.normal), id = UUID(), style = UITweaks().markStyle
+        let tracked = track(id, on: host, in: liveInk.windows)
         defer { [tracked.overlay, host].forEach { $0.close() } }
         XCTAssertNotEqual(tracked.frame.origin, .zero)
-        windows.show(markStyle: UITweaks().markStyle, textStyle: UITweaks().textStyle, drawingOn: [], pulsing: [])
-        let at = CGRect(x: tracked.frame.minX + 80, y: tracked.frame.minY + 60, width: 20, height: 20)
-        let place = PopoverPlace(anchor: pin, at: at, edge: .right, body: .zero, foot: .zero)
-        func comment() -> LiveNotePopover {
-            let note = LiveNotePopover(at: place)
-            windows.hang(note, place: place, takingKeys: false)
-            note.reveal()
-            return note
-        }
-        let first = comment()
+        let pin = LivePin(number: 1, at: .point(CGPoint(x: 60, y: 60)), on: CGRect(origin: .zero, size: tracked.frame.size), markStyle: style)
+        tracked.pins = [LiveWindows.Placed(mark: Mark(id: id, pin, markStyle: style))]
+        liveInk.windows.show(markStyle: style, textStyle: UITweaks().textStyle, drawingOn: [], pulsing: [])
+        _ = liveInk.pins.restore([LivePins.Entry(id: id, number: 1, words: "Make this blue")])
+        liveInk.openField(on: id)
+        let first = try XCTUnwrap(liveInk.note)
         XCTAssertTrue(first.isShown)
-        first.dismiss()
-        let again = comment()
+        liveInk.closeField()
+        XCTAssertNil(liveInk.note)
+        liveInk.openField(on: id)
+        let again = try XCTUnwrap(liveInk.note)
         XCTAssertTrue(again.hanging === first.hanging)
         XCTAssertTrue(again.isShown)
         again.close()
