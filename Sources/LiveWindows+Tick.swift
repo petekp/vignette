@@ -214,9 +214,7 @@ extension LiveWindows {
         guard active || now - lastIdleTick >= Self.leastRest else { return }
         lastIdleTick = now
         link.preferredFrameRateRange = active ? .default : CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)
-        let isRead = active && hasJustPlaced
-        hasJustPlaced = false
-        guard !isRead else { return }
+        guard !hasJustPlaced else { return hasJustPlaced = false }
         isTicking = true
         defer {
             isTicking = false

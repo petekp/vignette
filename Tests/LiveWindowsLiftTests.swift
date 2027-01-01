@@ -122,7 +122,7 @@ final class LiveWindowsLiftTests: XCTestCase {
         XCTAssertEqual(tracked.lift?.cause, .clear)
         tracked.overlay.orderOut(nil)
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
-        windows.keepInPlace(tracked, now: CACurrentMediaTime())
+        assertATickReadsAgain(windows) { windows.keepInPlace(tracked, now: CACurrentMediaTime()) }
         XCTAssertTrue(isOver(tracked.overlay, host))
     }
 
@@ -134,7 +134,7 @@ final class LiveWindowsLiftTests: XCTestCase {
         defer { [before.overlay, behind.overlay, front, back].forEach { $0.close() } }
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         windows.floatIfClear(before, now: CACurrentMediaTime())
-        windows.floatIfClear(behind, now: CACurrentMediaTime())
+        assertATickReadsAgain(windows) { windows.floatIfClear(behind, now: CACurrentMediaTime()) }
         XCTAssertEqual([before, behind].map { $0.lift?.cause }, [.clear, .clear])
         XCTAssertTrue(isOver(before.overlay, behind.overlay))
         XCTAssertTrue(isOver(behind.overlay, front))
@@ -210,12 +210,12 @@ final class LiveWindowsLiftTests: XCTestCase {
         let later = LiveVeilPanel(screen: screen)
         defer { later.close() }
         XCTAssertTrue(isOver(later, tracked.overlay))
-        windows.riseOverVeil(pin, and: [pin])
+        assertATickReadsAgain(windows) { windows.riseOverVeil(pin, and: [pin]) }
         XCTAssertTrue(isOver(tracked.overlay, later))
         host.orderFrontRegardless()
         XCTAssertTrue(isOver(tracked.overlay, later))
 
-        windows.sinkFromVeil()
+        assertATickReadsAgain(windows) { windows.sinkFromVeil() }
         XCTAssertFalse(tracked.isOverVeil)
         XCTAssertTrue(isOver(later, tracked.overlay))
         XCTAssertTrue(isOver(tracked.overlay, host))
@@ -252,6 +252,16 @@ final class LiveWindowsLiftTests: XCTestCase {
         windows.windows[id] = tracked
         windows.orderAbove(tracked)
         return tracked
+    }
+
+    @MainActor
+    private func assertATickReadsAgain(_ windows: LiveWindows, after step: () -> Void, line: UInt = #line) {
+        let readBefore: [String: Any] = [:]
+        windows.isTicking = true
+        defer { (windows.isTicking, windows.tickList) = (false, nil) }
+        windows.tickList = WindowList.onScreen() + [readBefore]
+        step()
+        XCTAssertFalse(windows.windowList().contains(where: \.isEmpty), line: line)
     }
 
     @MainActor

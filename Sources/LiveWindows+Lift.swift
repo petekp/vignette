@@ -169,9 +169,12 @@ extension LiveWindows.Tracked {
         if case .overVeil = lift?.cause { true } else { false }
     }
 
-    /// The overlay and the popovers hung from it, in global top-left points. A popover's panel is clear far past its body.
+    /// The overlay and the popovers hung from it, in global top-left points. A popover's panel is clear past its arrow and shadow.
     var reach: [CGRect] {
-        ([overlay] + (overlay.childWindows ?? [])).map { StateReport.flipped(($0 as? PopoverPanel)?.bodyOnScreen ?? $0.frame) }
+        ([overlay] + (overlay.childWindows ?? [])).map { window in
+            let popover = (window as? PopoverPanel)?.bodyOnScreen?.insetBy(dx: -PopoverShadow.room, dy: -PopoverShadow.room)
+            return StateReport.flipped(popover ?? window.frame)
+        }
     }
 
     /// Where its marks that show are drawn, in global top-left points.
