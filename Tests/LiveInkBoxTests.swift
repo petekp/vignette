@@ -87,7 +87,8 @@ final class LiveInkBoxTests: LiveInkListeningCase {
     private func showPage(at origin: CGPoint = .zero, under others: [[String: Any]] = []) {
         let frame = CGRect(origin: origin, size: CGSize(width: 400, height: 300))
         liveInk.windows.windows[page]?.frame = frame
-        liveInk.windows.tickList = others + [list(page, frame)]
+        let overlay = liveInk.windows.windows[page].map { list(CGWindowID($0.overlay.windowNumber), frame) }
+        liveInk.windows.tickList = others + [overlay, list(page, frame)].compactMap { $0 }
     }
 
     private func closePage() {
@@ -212,6 +213,7 @@ final class LiveInkBoxTests: LiveInkListeningCase {
         try await pictureTheBox(onWindow: page, goesAlone: true)
         move()
         let draft = a
+        liveInk.windows.lookForCovered()
         liveInk.windows.drafts = { [draft] }
         showPage(under: [list(8, CGRect(x: 0, y: 0, width: 600, height: 500))])
         liveInk.settleBoxes()
@@ -282,6 +284,7 @@ final class LiveInkBoxTests: LiveInkListeningCase {
         runTheMainQueueBlocksDue(within: 0.5)
         press()
         liveInk.drag(to: CGPoint(x: 150, y: 120))
+        InkClock.shared.onTick(liveInk.boxes, nil)
         transcriber?.finalWordsAreLate = false
         runTheMainQueue(within: 1) { !self.liveInk.isListening }
         XCTAssertEqual(liveInk.boxes.drag?.isMoving, true)
