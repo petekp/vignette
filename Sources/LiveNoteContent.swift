@@ -61,8 +61,11 @@ final class NoteContent: NSView {
         key.setFrameOrigin(CGPoint(x: keyX, y: key.frame.minY))
     }
 
-    /// The ↩ ends at the row's edge, or at the trash, which stays there whatever the key says.
-    private var keyX: CGFloat { (trash.isShown ? trashX : NoteLayout.width - NoteLayout.inset) - key.frame.width }
+    /// The ↩ ends at the row's edge, or short of the trash, which stays there whatever the key says.
+    private var keyX: CGFloat {
+        let end = trash.isShown ? trashX + trash.room + NoteLayout.iconBearing - NoteLayout.trashGap : NoteLayout.width - NoteLayout.inset
+        return end + NoteLayout.iconBearing - key.frame.width
+    }
     /// The trash's symbol, not its button, ends where the words do.
     private var trashX: CGFloat { NoteLayout.width - NoteLayout.inset + NoteLayout.iconBearing + trash.room - NoteTrash.size }
 

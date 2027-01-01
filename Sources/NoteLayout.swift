@@ -62,12 +62,14 @@ enum NoteLayout {
     static let logoSize: CGFloat = 14
     static let gap: CGFloat = 5
     static var labelFont: NSFont { .systemFont(ofSize: 12, weight: .medium) }
-    /// A symbol of the row, in the size and weight of `labelFont` so that it matches the words beside it.
-    static func icon(_ symbol: String, size: CGFloat = labelFont.pointSize, describedAs words: String? = nil) -> NSImage? {
-        NSImage(systemSymbolName: symbol, accessibilityDescription: words)?.withSymbolConfiguration(.init(pointSize: size, weight: .medium))
+    /// A symbol of the row. The ↩ has the size and weight of `labelFont`.
+    static func icon(_ symbol: String, size: CGFloat = labelFont.pointSize, weight: NSFont.Weight = .medium, describedAs words: String? = nil) -> NSImage? {
+        NSImage(systemSymbolName: symbol, accessibilityDescription: words)?.withSymbolConfiguration(.init(pointSize: size, weight: weight))
     }
     /// How far a symbol's ink stays inside its image on each side.
     static let iconBearing: CGFloat = 1
+    /// From the ↩ to the trash, more than from the words before the ↩ to it: what Return does is one thing, and the trash another.
+    static let trashGap: CGFloat = 12
     static func iconWidth(_ icon: NSImage?) -> CGFloat { icon?.size.width ?? 0 }
     /// The target button's height, centred in the row.
     static let buttonHeight: CGFloat = 22

@@ -47,8 +47,8 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   Shift+Tab the one before, round from either end, without opening it. Down opens it. At the row's end is the trash
   (`NoteTrash`), while the note hangs from an unsent pin, with words or without. One click takes the comment away with its
   words, with no question, because Undo brings it back (`LiveInk.deleteOpenComment`). It keeps its place there and the ↩ is to its left, so it never moves under
-  the pointer as the ↩ changes its words. Both are symbols in the size and weight of the row's words (`NoteLayout.icon`), of one
-  strength at rest, and only the trash is a button and strengthens under the pointer. A press where the pointer already rested as the note came up does nothing, nor does the second of a
+  the pointer as the ↩ changes its words. Both are symbols (`NoteLayout.icon`), about as high as each other with lines as thick,
+  and of one strength at rest with the words before the ↩. The trash stands apart (`NoteLayout.trashGap`), and only it is a button and strengthens under the pointer. A press where the pointer already rested as the note came up does nothing, nor does the second of a
   double click: both were meant for what the note came up over. Sending settles the note into the look of
   the conversation over 0.18 s (`NoteContent.settle`): the target's button loses its
   chevron, its label greys, the ↩ and the trash fade and the rim light starts. The conversation, the reply's

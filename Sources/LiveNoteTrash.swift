@@ -21,7 +21,8 @@ final class NoteTrash: NSButton {
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: Self.size, height: Self.size))
         isBordered = false
-        image = NoteLayout.icon("trash", describedAs: Self.words)
+        // As high as the ↩ beside it, with lines as thick.
+        image = NoteLayout.icon("trash", size: 10.5, weight: .semibold, describedAs: Self.words)
         contentTintColor = NoteLayout.wordsColor
         toolTip = Self.words
         setAccessibilityLabel(Self.words)

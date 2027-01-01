@@ -9,7 +9,8 @@ final class NoteKey: NSView {
 
     init() {
         super.init(frame: .zero)
-        words.font = NoteLayout.labelFont
+        // At this weight its lines are as thick as the sign's.
+        words.font = .systemFont(ofSize: NoteLayout.labelFont.pointSize)
         words.textColor = NoteLayout.quietColor
         sign.image = NoteLayout.icon("return")
         sign.contentTintColor = NoteLayout.quietColor
