@@ -349,7 +349,8 @@ extension LiveInk {
     /// A box out of sight by then keeps its older picture, which shows it where it was put if its window closes (`redrawLastPicture`).
     func takePictureOfMoved() {
         guard boxes.hasPicturesDue else { return }
-        // A look may have been put off while the popover moved.
+        // A look may have been put off while the popover moved, and one right after another skips what covers the marks.
+        windows.lastCoverLook = 0
         windows.look()
         let moved = boxes.takePicturesDue().filter { pins.entry($0) != nil && !pins.isSent($0) }
         guard !moved.isEmpty else { return }

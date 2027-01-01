@@ -212,6 +212,7 @@ final class LiveInkBoxTests: LiveInkListeningCase {
         try await pictureTheBox(onWindow: page, goesAlone: true)
         move()
         let draft = a
+        liveInk.windows.lookForCovered()
         liveInk.windows.drafts = { [draft] }
         showPage(under: [list(8, CGRect(x: 0, y: 0, width: 600, height: 500))])
         liveInk.settleBoxes()
