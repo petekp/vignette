@@ -101,6 +101,7 @@ final class DecisionRailPanel {
             AfterCommit.inTurn { before.removeFromSuperview() }
         }
         let view = DecisionRailView(model: model, bar: bar, actions: actions)
+        view.pointer = { [weak self] in self?.pointerInPanel }
         view.frame = content.bounds
         content.addSubview(view)
         self.view = view
@@ -165,6 +166,11 @@ final class DecisionRailPanel {
         let place = NSPoint(x: event.locationInWindow.x + drift.width, y: event.locationInWindow.y + drift.height)
         return NSEvent.mouseEvent(with: event.type, location: place, modifierFlags: event.modifierFlags, timestamp: event.timestamp, windowNumber: event.windowNumber,
                                   context: nil, eventNumber: event.eventNumber, clickCount: event.clickCount, pressure: event.pressure)
+    }
+
+    private var pointerInPanel: NSPoint? {
+        let point = pointer()
+        return panel.frame.contains(point) ? panel.convertPoint(fromScreen: point) : nil
     }
 
     private func passMouseBesideRail() {

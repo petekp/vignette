@@ -66,7 +66,9 @@ A decision is a question an agent asks about its card, with the options the pers
   that is drawn under it. A press on the message's words goes no further: it puts the caret at the end, since AppKit would select from
   where the words come to rest to where they are drawn.
 - `DecisionRailView.point(at:)` reads the pointer against what is drawn too, with the question's real scroll offset. Under a pointer that
-  stays, `lookAgain` lights the option that comes to rest there as soon as it is drawn there for good, and none that only passes by.
+  stays, `lookAgain` lights the option that comes to rest there as soon as it is drawn there for good, and none that only passes by. It
+  asks where the pointer is at that moment (`DecisionRailPanel.pointer`), since the panel does not hear it leave over the clear space
+  beside the rail. A pointer off the panel lights nothing.
 - Each move of the rail writes one `[frames] decision-rail` line (`DecisionRailFrames`). It has the longest turn
   of the main thread while the rail moves (`longest-ms`) and, when a press asked for the move, `press-to-move-ms`: the time until the
   window server has the move, which shows it at the next refresh. It listens to the run loop, since a display link on the main

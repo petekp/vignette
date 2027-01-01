@@ -56,7 +56,7 @@ extension DecisionRailView {
 
     /// The pointer moved to `point`, in the window, or left the rail.
     func point(at point: NSPoint?) {
-        pointer = point
+        pointerCameIn = point != nil
         if let point, let motion = scrolledMotion {
             light(option(at: convert(point, from: nil), in: motion.pose(at: CACurrentMediaTime())))
         }
@@ -67,13 +67,14 @@ extension DecisionRailView {
     /// drawn there for good, and the ones that only pass by are not.
     func lookAgain() {
         looks += 1
-        guard let pointer, let motion = scrolledMotion else { return light(nil) }
-        let look = looks, now = CACurrentMediaTime(), step = 1.0 / 120, place = convert(pointer, from: nil)
+        guard pointerCameIn, let point = pointer(), let motion = scrolledMotion else { return light(nil) }
+        let look = looks, now = CACurrentMediaTime(), step = 1.0 / 120, place = convert(point, from: nil)
         let atRest = option(at: place, in: motion.target)
         let steps = Array(stride(from: now, to: max(now, motion.end), by: step))
         guard let lastWithout = steps.last(where: { option(at: place, in: motion.pose(at: $0)) != atRest }) else { return light(atRest) }
         DispatchQueue.main.asyncAfter(deadline: .now() + lastWithout + step - now) { [weak self] in
-            if self?.looks == look { self?.light(atRest) }
+            guard let self, looks == look else { return }
+            if pointer() == point { light(atRest) } else { lookAgain() }
         }
     }
 

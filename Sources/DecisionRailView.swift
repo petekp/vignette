@@ -89,8 +89,10 @@ final class DecisionRailView: NSView {
     private let underState = RailPartState(DecisionUnderBox.Look())
 
     var pointedAt: String?
-    /// Where the pointer last was, in the window, and nil while it is off the rail.
-    var pointer: NSPoint?
+    /// Where the pointer is, in the window, and nil while it is off the panel.
+    var pointer: () -> NSPoint? = { nil }
+    /// The pointer has come over the rail. The panel does not hear it leave over the clear space beside the rail.
+    var pointerCameIn = false
     /// Counts the looks for an option under the pointer, so an older one that waits does nothing.
     var looks = 0
     /// The rail scrolls the question itself while it puts its parts in their places.
