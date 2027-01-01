@@ -34,6 +34,9 @@ extension ScreenshotRequests {
         var replyFailed: (Record, String) -> Void = { _, _ in }
         /// The request was cleared before a reply to it had a card, so the reply gets none.
         var replyCancelled: (Record) -> Void = { _ in }
+        /// Lines that waited go to their clients next, at the end of a grace or as Vignette quits. What a relaunch must know of
+        /// them is on disk when this returns.
+        var handsOver: () -> Void = {}
         /// A send that waited out its grace is going to its client now. Called on the timer's turn,
         /// before the client is asked, so before `delivered`. Never called for a send with no grace.
         var released: (Record) -> Void = { _ in }

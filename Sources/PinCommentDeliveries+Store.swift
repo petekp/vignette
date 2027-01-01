@@ -21,7 +21,8 @@ extension CommentDeliveries {
         }
     }
 
-    func save() {
+    /// Writes the store. With `later` it is written off the main thread, and `finishSaves` waits for it.
+    func save(later: Bool = false) {
         // Lines and Sends go oldest first together, so no Send's words go while an older line stays.
         let times = (deliveries + sends).map(\.at).sorted()
         if times.count > Self.kept {
@@ -32,11 +33,18 @@ extension CommentDeliveries {
             pruned.forEach(forget)
         }
         guard let store else { return }
-        do {
-            try FileManager.default.createDirectory(at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(deliveries + sends).write(to: store, options: .atomic)
-        } catch {
-            Log.write("[comments] error \(CommandError.writeFailed.rawValue) \(store.path): \(error.localizedDescription)")
+        let records = deliveries + sends
+        let write: @Sendable () -> Void = {
+            do {
+                try FileManager.default.createDirectory(at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try JSONEncoder().encode(records).write(to: store, options: .atomic)
+            } catch {
+                Log.write("[comments] error \(CommandError.writeFailed.rawValue) \(store.path): \(error.localizedDescription)")
+            }
         }
+        if later { saves.async(execute: write) } else { saves.sync(execute: write) }
     }
+
+    /// Waits until everything saved so far is on disk.
+    func finishSaves() { saves.sync {} }
 }

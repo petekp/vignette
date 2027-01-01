@@ -17,7 +17,7 @@ Ends a request: commits the terminal state, cancels its replies, removes their u
 | open request | `clear` | `cleared` committed first | payloads removed after; a failed write keeps state and files |
 | cleared request, `publicationReady` false | `cleanup` | every reply not `published` or `shown` becomes `cancelled` | output removal waits |
 | cleared request, `publicationReady` true | `cleanup` | every reply not `published` or `shown` becomes `cancelled` | output removed; a failed removal counts as done only if `inventory.confirmsAbsence` |
-| cleared for 7 days (`clearedKept`) | `prune` | request folder removed | only if no reply has `needsOutputCleanup` and every published reply's absence is confirmed |
+| cleared for 7 days (`clearedKept`) | `prune`, at load and each `reconcile` | request folder moved to `removed`, then deleted off the main thread | only if no reply has `needsOutputCleanup` and every published reply's absence is confirmed |
 | cleared, a reply is `shown` | `cleanup` | reply left `shown` | `prune` removes the request after a week |
 
 **Invariants**
@@ -40,13 +40,14 @@ Caps the open requests. `send` drives it.
 | State | Event | Next state | Effects |
 |---|---|---|---|
 | over 50 | `send` | unchanged | refused |
-| exactly 50 | `send` | new request stored, oldest cleared | the oldest goes through `clear` |
+| exactly 50 | `send` | new request stored, oldest cleared | the oldest goes through `clear`, with the record `storeAhead` wrote when it still fits |
 | exactly 50 | `send`, clear of the oldest fails | the new request removed again, or marked `cleared` if that fails | send refused |
 | under 50 | `send` | stored | — |
 
 **Invariants**
 
 - A failed admission leaves no extra `prepared` request and clears no older payload. Checked by: `testAdmissionFailureDoesNotAccumulatePreparedRequestsOrClearOldPayloads`.
+- `storeAhead` leaves the oldest request open on disk, and two requests written ahead clear two different ones. Checked by: `ScreenshotRequestsAheadTests`.
 - A failed clear of the oldest request still ends its wait if it was waiting (`clear` sends `.cleared` before its write). Checked by: nothing; reaching it needs 50 open requests inside the grace.
 
 **Late and concurrent answers**

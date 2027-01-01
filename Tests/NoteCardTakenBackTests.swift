@@ -8,6 +8,9 @@ final class NoteCardTakenBackTests: XCTestCase {
     private(set) var trash: URL!
     private var writes: FolderWrites!
     private var drawings: Drawings!
+    private(set) var client: StoreReader!
+    var clock: TimeInterval = 0
+    private(set) var timers: [@MainActor @Sendable () -> Void] = []
     private(set) var requests: ScreenshotRequests!
     private(set) var controller: ThumbnailController!
     private(set) var liveInk: LiveInk!
@@ -27,7 +30,9 @@ final class NoteCardTakenBackTests: XCTestCase {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         drawings = Drawings(store: DrawingStore(directory: base.appendingPathComponent("drawings")))
-        requests = ScreenshotRequests(root: base.appendingPathComponent("requests"), schedule: { _, _ in })
+        client = StoreReader(store: base.appendingPathComponent("comment-deliveries.json"))
+        requests = ScreenshotRequests(root: base.appendingPathComponent("requests"), connections: [.claude: client], now: { [unowned self] in clock },
+                                      schedule: { [unowned self] _, work in timers.append(work) })
         writes = FolderWrites(trash: { url in
             let inTrash = trash.appendingPathComponent(url.lastPathComponent)
             try FileManager.default.moveItem(at: url, to: inTrash)

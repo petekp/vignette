@@ -29,7 +29,8 @@
   candidate before clearing the oldest of 50 open requests. Failed retirement discards the
   unsubmitted candidate. A pre-existing over-limit store requires explicit clearing before Send.
   Cleared request folders are removed after a week only when no published reply or unfinished
-  output cleanup still needs their records.
+  output cleanup still needs their records. Such a folder is moved to `requests/removed` in one rename and deleted off the
+  main thread, so no launch loads half of one (`ClearedRequestFolders.remove`). Loading and each inventory look for them, not a send.
 - A `vignette://` URL has no authenticated sender, so a reply is authorized by a per-request bearer
   secret in the request's own directory. The request line names only the image
   (`ScreenshotRequests.requestLine`, "From the user: [From Vignette: …]", then "The screenshot shows Safari and Xcode." when

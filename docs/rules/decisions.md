@@ -49,20 +49,43 @@ A decision is a question an agent asks about its card, with the options the pers
   reports turns. It is kept in memory, so after a relaunch the line is absent. A picture sent back on any send since the
   answer takes its place, and Show opens it.
 - The options fold as one list: the rows that go keep their places above and below the answer, outside what
-  shows (`FoldingRows`), and the rail's height follows on the same spring. `[frames] decision-rail` counts the
-  refreshes while the height moves.
+  shows, and the rail's height follows on the same spring. `DecisionRailPlaces` says where every part is at any point of the fold.
 - Words never show cut through while the list opens: they stay clear until the edge that uncovers them is past them, and
-  fade in as it moves on (`FadesInUncovered`). "Change answer" and "Keep my answer" cross over with the fold (`ChangeLink`).
+  fade in as it moves on (`DecisionRailPlaces.Row.words`). "Change answer" and "Keep my answer" cross over with the fold (`ChangeLink`).
 - With Reduce Motion the list fades to faint, changes in one frame at its new height, and fades back in
   (`DecisionRailModel.drawn`), so no frame shows both lists or a gap. Send's title does the same inside its button.
 - While an answer is changed, the other options' titles, fills and edges step back, and their descriptions keep the panel's quiet
   grey, which has at least 4.5:1. The new pick's number stays grey: its card's fill and edge say it is picked.
-- SwiftUI eases a changed `.frame(height:)` in each view by itself, so its parts drift apart. Every height that moves
-  with the fold is laid out again at each step instead (`MovingHeight`, `FoldingRows`, `Uncovered`). The question's
-  scroll bar shows only when the options don't fit, or it would narrow the cards during a fold.
-- Send's title moves by `SendTitleMotion`, a step per refresh: "Send" stays one piece in its place, the rest comes in
+- No step of a move waits for the app. Each part of the rail is a small SwiftUI view that stays laid out at its whole height
+  (`RailPartHost`), in plain layer-backed views that clip it. A move puts those views where they come to rest and gives their
+  layers the way there as Core Animation keyframes, all read from `DecisionRailPlaces` (`DecisionRailView.place`).
+  `DecisionRailMotion` adds a spring for each change to the ones still running, so a fold turned back halfway keeps its place and speed.
+- The press that starts a fold changes nothing in SwiftUI before the fold is on its way. Send, the line under the answer and each option's
+  card change after it, one a turn (`showInTurns`), since after a pause SwiftUI's first update alone can take longer than a refresh.
+- While the rail moves, AppKit finds views where they come to rest. `DecisionRailPanel.onWhatIsDrawn` moves a press to the part
+  that is drawn under it. A press on the message's words goes no further: it puts the caret at the end, since AppKit would select from
+  where the words come to rest to where they are drawn.
+- `DecisionRailView.point(at:)` reads the pointer against what is drawn too, with the question's real scroll offset. Under a pointer that
+  stays, `lookAgain` lights the option that comes to rest there as soon as it is drawn there for good, and none that only passes by. It
+  asks where the pointer is at that moment (`DecisionRailPanel.pointer`), since the panel does not hear it leave over the clear space
+  beside the rail. A pointer off the panel lights nothing.
+- Each move of the rail writes one `[frames] decision-rail` line (`DecisionRailFrames`). It has the longest turn
+  of the main thread while the rail moves (`longest-ms`) and, when a press asked for the move, `press-to-move-ms`: the time until the
+  window server has the move, which shows it at the next refresh. It listens to the run loop, since a display link on the main
+  thread holds up the work after a press.
+- An answered question's other options get their words after the rail's first frame, one a turn (`addWordsInTurns`), so it opens
+  no later for them. The view of the card before it is taken down after that frame too.
+- The glass is as tall as the rail gets during the move, and no taller (`DecisionRailView.place`). The window server blurs all of it, also
+  what the rail's edge cuts off, and glass as tall as the panel made the screen miss a frame as a fold started.
+- The question's scroll bar is drawn over the cards, whatever the Mac's setting (`RailQuestionScroll`), or it would cut off their right edge.
+- Send's title moves by `SendTitleMotion`: "Send" stays one piece in its place, the rest comes in
   and goes out at the button's edge, and the width springs from where it is. "Change to" shares no word
-  with "Send", so it waits for "Send" to fade, and then stays in place from one new pick to the next. No letter shows outside the button in any frame (`DecisionSendButtonTests`).
+  with "Send", so it waits for "Send" to fade, and then stays in place from one new pick to the next.
+- The whole way of a title is worked out when it changes (`SendTitleRun`), and the window server plays it (`SendButtonView`). A title
+  that changes again on the way starts from where the last one is, at its speed. The button's edge masks the words, so no letter shows outside it.
+  Send is disabled with SwiftUI's `disabled`, since SwiftUI sets `isEnabled` on a control it hosts.
+- "Change answer" and "Keep my answer" fade in the window server too (`FadingWords`). The words of a card that folds away
+  change once the fold is over (`DecisionRailView.show`), as SwiftUI would draw a fade in them on the main thread at each refresh.
 - The rules for staging, Send's words and Return live in `DecisionRail`, which has no AppKit and is
   tested in `DecisionRailTests`. The rail shows the decision's first question. Nothing is staged
   when it opens, the recommended option included.
@@ -76,7 +99,11 @@ A decision is a question an agent asks about its card, with the options the pers
   unavailable without fading: its title is in the grey of the details, and its card has no fill, no hover
   fill and no number, since its key does nothing.
 - The panel's small words share one grey, `DecisionRailView.quiet`. In light it is darker than the
-  system's secondary grey, which is under 4.5:1 on white. The message box's hint keeps the system's.
+  system's secondary grey, which is under 4.5:1 on white. The message box's placeholder is `MessageTextField`'s.
+- An option that can't be undone has its title, number and check in a red that reads at 4.5:1 or better on its own picked fill
+  (`DecisionRailView.destructiveWords`): darker than the system's in light, lighter in dark, as `accentWords` does the blue. The hint
+  under the message box has the same red. The title steps back less than the others' while an answer is changed, to stay over 4.5:1. Its edge
+  and fill, and Send, keep the system's red.
 - The rail has no close button. Esc and a click outside close the card and leave its question open.
 - A card whose question is open wears "Asks" on its tab until a send from it reaches a session
   (`Card.asks`, `DecisionCard.asks(at:)`). `ThumbnailController.refreshAsks` reads it again after each send.

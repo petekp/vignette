@@ -38,12 +38,15 @@ final class ScreenshotRequests {
     private var publicationReady = false
     /// Cancellation takes effect in memory even when its record cannot yet be written.
     private var pendingCleanupWrites: Set<String> = []
-    private let clearedFolders: ClearedRequestFolders
+    let clearedFolders: ClearedRequestFolders
     private(set) var sendGrace = SendGrace()
     /// The requests not handed over yet whose session's turn a note will read (`send`'s `watchingTurn`).
     private var watchedTurns: Set<String> = []
     /// The requests handed to their client this launch, until it answers.
     var awaitingAnswer: Set<String> = []
+    /// The requests `storeAhead` is writing or has written, by request id, until `send` stores them or they are discarded.
+    var ahead: [String: Ahead] = [:]
+    let aheadQueue = DispatchQueue(label: "vignette.requests-ahead", qos: .userInitiated)
     /// The requests whose records do not say `fieldSettled` yet, though it is so (`settleField`).
     var settledFields: Set<String> = []
     /// The requests whose line a session's queue holds, by request id, until the session takes it.
@@ -97,6 +100,7 @@ final class ScreenshotRequests {
                 } else { unreadable += 1 }
             }
         }
+        clearedFolders.finishRemoving()
         for record in requests.values where record.status == .cleared { cleanup(record.id) }
         for record in requests.values where clearingUnsent && record.status == .prepared {
             Log.write("[requests] cleared \(record.id): its line never went, Vignette quit first")
@@ -190,33 +194,24 @@ final class ScreenshotRequests {
               instructions: String = SettingsData.defaultSendInstructions, grace: TimeInterval = 0,
               watchingTurn: Bool = false, cardTitle: String? = nil, picked: Decision.Picked? = nil,
               handPicked: Bool = false, typed: String? = nil, isStored: Bool = false) throws -> Record {
-        let open = requests.values.filter { $0.status != .cleared }.sorted { $0.created < $1.created }
+        let open = openRequests
         guard open.count <= Self.maxLiveRequests else {
             Log.write("[send] error \(CommandError.writeFailed.rawValue) too many open requests: \(open.count)")
             throw Refusal(reason: SubmissionOutcome.internalReason)
         }
         let directory = ReplyProtocol.requestDirectory(root: root, requestID: id)
-        // A New session row names no session yet. The one Vignette starts gets its id now, so the
-        // start, the inbox check and a reply's card all name that session.
-        var (destinationID, address) = (destination.id, destination.address)
-        if case .new = destination.start {
-            destinationID = UUID().uuidString.lowercased()
-            address = .claudeSession(destinationID)
-        }
-        let record = Record(id: id, created: Date(), destinationID: destinationID,
-                            destinationName: destination.name, address: address,
-                            addressGuard: address.guardTier, source: source.url.lastPathComponent,
-                            sourceKey: source.path, status: .prepared, detail: "", start: destination.start,
-                            unchanged: picture.isUnchanged ? true : nil, cardTitle: cardTitle, message: message,
-                            pins: Record.SentPin.carried(by: picture.pins), picked: picked, handPick: handPicked ? address : nil,
-                            typed: typed == message ? nil : typed)
-        let ticket = ReplyProtocol.Ticket(requestID: id, secret: ReplyProtocol.newSecret(),
-                                          requestDirectory: directory.path, app: Bundle.main.bundlePath)
+        let ahead = isStored ? ahead.removeValue(forKey: id) : nil
+        var record = ahead?.record ?? Record(sending: picture, as: id, from: source, to: destination, message: message, cardTitle: cardTitle,
+                                             picked: picked, handPicked: handPicked, typed: typed)
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try isStored ? takeAhead(id, into: directory) : picture.store(in: directory)
-            try encode(ticket, to: directory.appendingPathComponent("ticket.json"))
-            try write(record)
+            if ahead != nil { try takeAhead(id, into: directory) } else {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try picture.store(in: directory)
+                try encode(ReplyProtocol.Ticket(for: id, in: directory), to: directory.appendingPathComponent("ticket.json"))
+            }
+            let isWritten = ahead != nil && record.sourceKey == source.path
+            record.sourceKey = source.path
+            if !isWritten { try write(record) }
         } catch {
             Log.write("[send] error \(CommandError.writeFailed.rawValue) \(directory.path): \(error.localizedDescription)")
             throw Refusal(reason: SubmissionOutcome.notSaved(error))
@@ -224,7 +219,7 @@ final class ScreenshotRequests {
         requests[id] = record
         if open.count == Self.maxLiveRequests, let oldest = open.first {
             do {
-                _ = try clear(oldest.id)
+                _ = try clear(oldest.id, ahead: ahead)
                 Log.write("[requests] cleared \(oldest.id) \(oldest.destinationName): the oldest of \(Self.maxLiveRequests) open")
             } catch {
                 do {
@@ -246,8 +241,8 @@ final class ScreenshotRequests {
                 throw Refusal(reason: SubmissionOutcome.internalReason)
             }
         }
-        prune()
-        Log.write("[send] prepared \(id) to \(destination.name) (\(address.description)) \(picture.logged)")
+        if let ahead { discardCleared(ahead) }
+        Log.write("[send] prepared \(id) to \(destination.name) (\(record.address.description)) \(picture.logged)")
         if grace > 0 { Log.write("[send] waiting \(Int(grace * 1000))ms request=\(id)") }
         let line = Self.requestLine(record: record, root: root, message: message, instructions: instructions, picture: picture)
         if watchingTurn { watchedTurns.insert(id) }
@@ -267,6 +262,7 @@ final class ScreenshotRequests {
                 guard let record = requests[id], record.status == .prepared else { continue }
                 if let waited {
                     Log.write("[send] released request=\(id) after=\(Int(waited * 1000))ms")
+                    callbacks.handsOver()
                     callbacks.released(record)
                 }
                 submit(record, line: line)
@@ -348,6 +344,7 @@ final class ScreenshotRequests {
     /// and calls no callbacks: the cards are going too. A send with no answer by then stays
     /// uncertain, as a call that did not answer always is.
     func releaseHeld(waitingUpTo limit: TimeInterval = 2) {
+        callbacks.handsOver()
         let outcomes = SubmissionOutcomes()
         let group = DispatchGroup()
         var handedOver: [String] = []
@@ -643,11 +640,8 @@ final class ScreenshotRequests {
                 return !inventory.confirmsAbsence(of: url)
             })
             else { continue }
-            let directory = ReplyProtocol.requestDirectory(root: root, requestID: record.id)
             guard let cleared = clearedFolders.clearedOn(record.id, fresh: true),
-                  now.timeIntervalSince(cleared) > Self.clearedKept,
-                  (try? FileManager.default.removeItem(at: directory)) != nil else { continue }
-            clearedFolders.forget(record.id)
+                  now.timeIntervalSince(cleared) > Self.clearedKept, clearedFolders.remove(record.id) else { continue }
             requests[record.id] = nil
             for reply in own {
                 replies[reply.id] = nil
@@ -658,9 +652,10 @@ final class ScreenshotRequests {
         }
     }
 
-    /// Terminal state commits before any owned payload is removed.
+    /// Terminal state commits before any owned payload is removed. With `ahead` the cleared record may be written
+    /// already, and the payloads go off the main thread.
     @discardableResult
-    func clear(_ id: String, takenBack: Bool = false) throws -> Bool {
+    func clear(_ id: String, takenBack: Bool = false, ahead: Ahead? = nil) throws -> Bool {
         // A clear by URL or by admission stops a waiting send too. The cards hear of it once the clear
         // has been tried: the line is not going either way.
         let stopped = sendGrace.handle(.cleared(request: id))
@@ -672,17 +667,17 @@ final class ScreenshotRequests {
         defer { if watched { callbacks.queueChanged(record) } }
         if record.status != .cleared {
             record.clear(takenBack: takenBack)
-            try write(record)
+            if !takeCleared(ahead, as: record) { try write(record) }
             requests[id] = record
         }
-        cleanup(id)
+        cleanup(id, later: ahead != nil)
         return true
     }
 
-    private func cleanup(_ id: String) {
+    private func cleanup(_ id: String, later: Bool = false) {
         guard requests[id]?.status == .cleared else { return }
         cancelUnpublished(replies.values.filter { $0.requestID == id }, to: id)
-        clearedFolders.removePayloads(of: id)
+        if later { clearedFolders.sweepPayloads(of: [id]) } else { clearedFolders.removePayloads(of: id) }
     }
 
     /// Cancels the replies among `own`, a cleared request's, that the person does not have, and removes their reserved files.

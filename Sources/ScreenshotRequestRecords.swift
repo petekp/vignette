@@ -3,7 +3,7 @@ import Foundation
 extension ScreenshotRequests {
     /// One screenshot request: where it went, and how far it got. `address` is the whole identity
     /// of the destination, so Reply goes back to the same conversation and never to a guessed one.
-    struct Record: Codable {
+    struct Record: Codable, Equatable {
         let id: String
         let created: Date
         let destinationID: String
