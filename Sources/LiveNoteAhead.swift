@@ -12,6 +12,9 @@ enum NoteAhead {
     private static var showing: Timer?
     /// The soonest into a hold that the field is shown, so a chord on its way to a shortcut, or to a quick press, makes no window.
     static let earliest: TimeInterval = 0.15
+    /// What the last comment opened with, which the next most often opens with too. AppKit ends and starts the editing of a
+    /// field whose prompt changes, and draws a changed name again, which take milliseconds.
+    private static var last: NoteContent.Start?
 
     static func makeReady() {
         if ready == nil { ready = make() }
@@ -26,6 +29,7 @@ enum NoteAhead {
 
     private static func make() -> Field {
         let field = (hanging: HangingPopover(), content: NoteContent())
+        if let last { field.content.start = last }
         field.hanging.content = field.content
         field.hanging.resize(to: field.content.layOut())
         return field
@@ -51,9 +55,12 @@ enum NoteAhead {
             MainActor.assumeIsolated {
                 guard let ready, let host = host() else { return }
                 ready.hanging.showOutOfSight(over: host)
+                ready.content.focusField()
             }
         }
     }
+
+    static func opened(_ content: NoteContent) { last = content.start }
 
     static func hide() {
         showing?.invalidate()

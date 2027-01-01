@@ -21,6 +21,10 @@ struct PopoverShares: Equatable {
         (seen, words, along, away, corners, lead, follow) = (share, share, share, share, share, share, share)
     }
 
+    /// How far inside its outline the content fades out, in points, so the edge never cuts a word as it passes. None once the
+    /// shoulders have filled in.
+    var softEdge: CGFloat { min(44 * max(1 - corners, 0), 18) }
+
     /// Whole in shape and words, and seen this much.
     static func faded(_ seen: CGFloat) -> PopoverShares {
         var shares = whole

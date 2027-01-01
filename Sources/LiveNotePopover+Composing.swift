@@ -39,7 +39,7 @@ extension LiveNotePopover {
 
     func replaceWords(with words: String) {
         endComposing()
-        content.field.stringValue = words
+        if content.field.stringValue != words { content.field.stringValue = words }
     }
 
     /// The body, in global top-left points, or nil while it is not up.

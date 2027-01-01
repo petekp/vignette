@@ -75,7 +75,7 @@ extension LiveNotePopover {
             }
         }
         let button = window.convertToScreen(content.session.convert(content.session.bounds, to: nil))
-        let point = Self.menuPoint(menu.size, under: button, beside: window.frame, on: window.screen?.visibleFrame ?? .zero)
+        let point = Self.menuPoint(menu.size, under: button, beside: hanging.panel.bodyOnScreen ?? window.frame, on: window.screen?.visibleFrame ?? .zero)
         menuOpen = true
         content.session.showMenu(open: true)
         withExtendedLifetime(search) { _ = menu.popUp(positioning: nil, at: point, in: nil) }
@@ -83,7 +83,7 @@ extension LiveNotePopover {
         menuOpen = false
         guard !closing else { return }
         takesKeys(window)
-        window.makeFirstResponder(content.field)
+        content.focusField()
         // Making the field first responder selects its words; the caret goes back to their end.
         content.field.currentEditor()?.selectedRange = NSRange(location: (content.field.stringValue as NSString).length, length: 0)
     }

@@ -10,8 +10,8 @@ final class SessionButton: NSView {
         label.show(logo: logo, title: title)
         return label
     }
-    private var logo: NSImage?
-    private var title = ""
+    private(set) var logo: NSImage?
+    private(set) var title = ""
 
     static let height = NoteLayout.buttonHeight
     /// How far the logo sits inside the button's edge, in points.
@@ -41,6 +41,7 @@ final class SessionButton: NSView {
 
     /// Shows `title` after `image`, and fits itself round them.
     func show(logo image: NSImage?, title: String) {
+        guard image !== logo || title != self.title else { return }
         (logo, self.title) = (image, title)
         setFrameSize(CGSize(width: SessionLabel.width(of: title), height: Self.height))
         for case let label as SessionLabel in face.copies { label.show(logo: image, title: title) }

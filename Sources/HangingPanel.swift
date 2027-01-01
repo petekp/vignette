@@ -12,6 +12,7 @@ final class HangingPanel: PopoverPanel {
     }
 
     override var canBecomeKey: Bool { takesKeys }
+    override var hasRoomOnEverySide: Bool { true }
 
     private var watchingHost: NSObjectProtocol?
 
@@ -25,8 +26,11 @@ final class HangingPanel: PopoverPanel {
                 MainActor.assumeIsolated(resized)
             }
         }
-        level = window.level
-        collectionBehavior = window.collectionBehavior
+        let changesLevel = level != window.level
+        if changesLevel { level = window.level }
+        if collectionBehavior != window.collectionBehavior { collectionBehavior = window.collectionBehavior }
+        let isInFront = isVisible && window.childWindows?.last === self
+        guard !isInFront || changesLevel else { return }
         window.addChildWindow(self, ordered: .above)
         // The mark goes on a window that has been on the screen.
         passOverInWindowScreenshots()

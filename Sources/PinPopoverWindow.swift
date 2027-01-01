@@ -75,8 +75,24 @@ final class PinPopoverWindow {
         if place == nil { panel.takesKeys = false } else { comeIn(.grows) }
     }
 
-    func close() {
-        guard isOpen else { return }
+    /// Opens it again while it is still closing, from the shape it has and with the speed it has. False once it has gone, or where
+    /// it would now be in another place.
+    func reopen(_ around: PinPopoverPlace.Surroundings) -> Bool {
+        guard !isOpen, motion.isMoving, let from = leaving, let closedTip, let next = rule(around).follow(wanted, from: from),
+              next.side == from.side, let tip = onScreen(next)?.tip else { return false }
+        let hasMoved = max(abs(tip.x - closedTip.x), abs(tip.y - closedTip.y)) > 1
+        guard !hasMoved else { return false }
+        self.around = around
+        (leaving, self.closedTip, isOpen, place) = (nil, nil, true, next)
+        panel.passesPresses = false
+        if from != next { slideFrom(from, to: next) }
+        comeIn(.grows)
+        return true
+    }
+
+    /// `gone` runs once it is off the screen, unless it is opened again first.
+    func close(gone: @escaping () -> Void = {}) {
+        guard isOpen else { return gone() }
         giveKeysBack()
         leaving = drawnPlace
         closedTip = leaving.flatMap(onScreen)?.tip
@@ -87,7 +103,10 @@ final class PinPopoverWindow {
         panel.passesPresses = true
         slide.stop()
         // Holds itself until it has gone.
-        motion.close(animated: animates) { self.orderOut() }
+        motion.close(animated: animates) {
+            self.orderOut()
+            gone()
+        }
     }
 
     /// The editor's window takes the keys the comment had.
@@ -264,7 +283,7 @@ final class PinPopoverWindow {
         there.teardrop = around.teardrop.offsetBy(dx: dx, dy: dy)
         there.area = around.area?.offsetBy(dx: dx, dy: dy)
         if let next = rule(there).follow(wanted, from: placeBefore), let tip = onScreen(next)?.tip {
-            draw(next, tip: tip, shares: .faded(0))
+            draw(next, tip: tip, shares: .faded(0), cutsUnseen: true)
         }
     }
 
@@ -310,7 +329,7 @@ final class PinPopoverWindow {
         draw(drawn, tip: tip, shares: motion.shares)
     }
 
-    private func draw(_ drawn: PinPopoverPlace, tip: CGPoint, shares: PopoverShares) {
+    private func draw(_ drawn: PinPopoverPlace, tip: CGPoint, shares: PopoverShares, cutsUnseen: Bool = false) {
         let outline = PopoverOutline(side: drawn.side, body: CGSize(width: metrics.width, height: drawn.height.rounded()), along: drawn.along.rounded(),
                                      arrow: metrics.arrow, corner: metrics.corner)
         // As tall as its rows, or as the screen, so a place with less room for it changes neither its size nor the panel's.
@@ -324,7 +343,7 @@ final class PinPopoverWindow {
         }
         // macOS may show a window that reaches onto another screen on that one alone.
         if cut > 0, let screen = host?.window?.screen, NSScreen.screens.contains(where: { $0 != screen && $0.frame.intersects(next().contentOnScreen) }) { cut = 0 }
-        panel.draw(next())
+        panel.draw(next(), cutsUnseen: cutsUnseen)
         onCut?(cut)
         let seen = min(max(shares.seen, 0), 1)
         if panel.alphaValue != seen { panel.alphaValue = seen }

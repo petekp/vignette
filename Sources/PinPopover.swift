@@ -151,6 +151,16 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
         if window.isAway { watchKeys(takesKeys ? .wereAskedFor : .stay) } else if takesKeys { takeKeys() }
     }
 
+    /// Opens it again while it is still closing. False when that takes a new one (`PinPopoverWindow.reopen`).
+    func reopen(_ pin: Pin, composer: EditorCore.Composer, live: PinLiveComments, around: PinPopoverPlace.Surroundings) -> Bool {
+        guard closing, window.reopen(around) else { return false }
+        closing = false
+        (takesKeys, reopened) = (composer.takesKeys, composer.reopened)
+        update(pin, composer: composer, live: live)
+        if takesKeys { takeKeys() }
+        return true
+    }
+
     /// The keys go to the field, with the caret or the selection where it was, where AppKit would select
     /// all the words.
     func takeKeys() {
@@ -339,11 +349,11 @@ final class PinPopover: NSObject, NSTextFieldDelegate {
 
     func resolvePressed() { sendWords(shownState?.resolved == nil ? .resolve : .reopen) }
 
-    func close() {
+    func close(gone: @escaping () -> Void = {}) {
         closing = true
         if field.currentEditor() != nil { field.editor.settle() }
         stopWatchingKeys()
-        window.close()
+        window.close(gone: gone)
     }
 
     /// The rows and the composer, the field at its words' height, moving to their places over `duration`.

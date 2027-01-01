@@ -33,7 +33,7 @@ final class InkDemoField {
     private let returnKey = CATextLayer()
     /// What is written on the field, cut to its outline while that moves.
     private let written = CALayer()
-    private let shownPart = CAShapeLayer()
+    private let shownPart = PopoverCut()
     private var shownWords: String?
     private var dark: Bool?
     private var glassDark: Double?
@@ -61,7 +61,7 @@ final class InkDemoField {
             text.truncationMode = .end
             written.addSublayer(text)
         }
-        for part in [caret, written, shownPart, light] { part.actions = Self.still }
+        for part in [caret, written, light] { part.actions = Self.still }
         written.addSublayer(caret)
         layer.addSublayer(written)
         caret.backgroundColor = NSColor.controlAccentColor.cgColor
@@ -114,10 +114,12 @@ final class InkDemoField {
         let whole = double.path(next, thickness: Settings.shared.data.ui.popoverThickness), path = whole.copy(using: &half)
         let frame = double.frame(tip: .zero)
         light.setAffineTransform(half)
-        light.follow(whole, from: CGPoint(x: -frame.minX, y: -frame.minY), fresh: min(max(1 - next.follow, 0), 1))
+        light.follow(whole, from: CGPoint(x: -frame.minX, y: -frame.minY))
+        light.fresh = min(max(1 - next.follow, 0), 1)
         body.path = path
         body.shadowPath = path
-        shownPart.path = path
+        // Drawn at half the size of a popover.
+        shownPart.cut(to: path ?? whole, softEdge: next.softEdge / 2)
         written.mask = next == .whole ? nil : shownPart
         written.opacity = Float(min(max(next.words, 0), 1))
         layer.opacity = Float(min(max(next.seen, 0), 1))

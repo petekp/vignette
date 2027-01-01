@@ -94,11 +94,15 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     /// what it was placed clear of.
     static var placementSize: CGSize { NoteLayout.size(lines: 3) }
 
-    /// A note for `place`, in global top-left points, which shows once hung (`hang`) and revealed (`reveal`).
-    init(at place: PopoverPlace, target: Target = .responder(.claude), facts: DestinationChoice.NoteFacts = .init()) {
+    /// A note for `place`, in global top-left points, which shows once hung (`hang`) and revealed (`reveal`). Given what `offer` and
+    /// `setSessions` would tell it next, it words its prompt and its button once.
+    init(at place: PopoverPlace, target: Target = .responder(.claude), facts: DestinationChoice.NoteFacts = .init(),
+         offering offers: (responders: [Responder], conversing: AgentClient?)? = nil, sessions listed: DestinationChoice.Candidates? = nil) {
         self.place = place
         self.target = target
         choice = TargetChoice(starting: target, facts: facts)
+        if let offers { (responders, conversing) = offers }
+        if let listed { _ = choice.take(listed) }
         (hanging, content) = NoteAhead.take()
         super.init()
         content.field.delegate = self
@@ -107,7 +111,9 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         content.onCommandReturn = { [weak self] in self?.sendFromMessage(command: true) }
         content.onCommandW = { [weak self] in self?.closeAsEscapeDoes() }
         content.session.onClick = { [weak self] in self?.showTargets() }
-        show(target)
+        let start = choice.resolve(conversing: conversing, responders: responders)
+        sessions = start?.sessions ?? []
+        show(start?.target ?? target)
         hanging.resize(to: content.layOut())
     }
 
@@ -133,7 +139,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         guard let window = content.window else { return }
         if takingKeys {
             takesKeys(window)
-            window.makeFirstResponder(content.field)
+            content.focusField()
             restoreCaret()
         }
         stopWatching()
@@ -184,9 +190,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         // AppKit selects all the words of the first field in a window it shows.
         let isFirstTime = caret == nil && !window.isKeyWindow
         takesKeys(window)
-        let isInField = window.firstResponder === content.field.currentEditor()
-        if !isInField { window.makeFirstResponder(content.field) }
-        if !isInField || isFirstTime { restoreCaret() }
+        if content.focusField() || isFirstTime { restoreCaret() }
     }
 
     private func restoreCaret() {
@@ -217,6 +221,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     func reveal() {
         guard !revealed, !closing, content.window != nil else { return }
         revealed = true
+        NoteAhead.opened(content)
         hanging.open()
         Log.write("[live-ink] note shown edge=\(place.edge)")
     }

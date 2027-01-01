@@ -6,7 +6,7 @@ final class EditorPinPopoverTests: XCTestCase {
     private let home = CGRect(x: 0, y: 0, width: 1000, height: 600)
     private let panned = CGRect(x: -900, y: 0, width: 1900, height: 1140)
     private var window: EditorWindow!
-    private var view: EditorView!
+    var view: EditorView!
     private var heard: [String] = []
     private let clear = PopoverOutline.standOff + MarkStyle.standard.pin.gelRingReach
 
@@ -29,7 +29,7 @@ final class EditorPinPopoverTests: XCTestCase {
         KeyWindows.end()
     }
 
-    private func openPin(comments: [String], at point: CGPoint = CGPoint(x: 200, y: 300)) throws -> PinPopover {
+    func openPin(comments: [String], at point: CGPoint = CGPoint(x: 200, y: 300)) throws -> PinPopover {
         let pin = Pin(id: UUID(), number: comments.isEmpty ? 0 : 1, place: .point(point), comments: comments.map { Pin.Comment(text: $0) })
         let context = try XCTUnwrap(CGContext(data: nil, width: 100, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
@@ -39,7 +39,7 @@ final class EditorPinPopoverTests: XCTestCase {
         return try XCTUnwrap(view.pinUI.composer)
     }
 
-    private func type(_ words: String, in popover: PinPopover) throws {
+    func type(_ words: String, in popover: PinPopover) throws {
         let editor = try XCTUnwrap(popover.field.currentEditor() as? NSTextView)
         editor.insertText(words, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
@@ -50,7 +50,7 @@ final class EditorPinPopoverTests: XCTestCase {
         window.sendEvent(event)
     }
 
-    private var comments: [String] { view.core.drawing.pins.flatMap { $0.comments.map(\.text) } }
+    var comments: [String] { view.core.drawing.pins.flatMap { $0.comments.map(\.text) } }
 
     func testAParkedEditorKeepsTheOpenPinAsItWasForTheFlightHome() throws {
         let popover = try openPin(comments: ["First"])

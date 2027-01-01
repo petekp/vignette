@@ -24,7 +24,7 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   are both a `HangingPopover`, which owns where a popover hangs: its host view, edge and mark, the
   slide, the fade with its mark, and showing it again when its window comes back. It follows the system's
   appearance. Its views and its popover are made ahead (`NoteAhead.makeReady`), as live ink turns on and 1 s after
-  each field opens, so the first pin does not also load their fonts. Its first glass takes 10 ms, so it is shown
+  each field opens, so the first pin does not also load their fonts. It starts with the last comment's prompt and target (`NoteAhead.last`). Its first glass takes 10 ms, so it is shown
   a turn after the Comment cursor (`ui.liveInkFieldDelay`), but not in a hold's first 0.15 s (`NoteAhead.earliest`), out of sight and passing the pointer through, and it only
   grows out of the pin. A press before then opens a field that was not shown ahead, since showing it as the keys go down
   would hold up a quick press. Its field refuses the keys until the comment takes it (`NoteAhead.take`). `stopInking` hides it, so every end of the hold does. Its window is a non-activating panel, so its field takes the keys while the app the

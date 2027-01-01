@@ -3,8 +3,7 @@ import AppKit
 extension EditorView {
     func showComposer(_ composer: EditorCore.Composer?) {
         guard let composer, let pin = core.pin(composer.pin), let around = surroundings(of: pin.id, in: core.pinPlacement) else {
-            pinUI.composer?.close()
-            pinUI.composer = nil
+            closeComposer()
             return
         }
         let live = pinUI.live?(pin) ?? PinLiveComments()
@@ -14,12 +13,26 @@ extension EditorView {
             if openedAgain { bringIntoViewSoon(open) }
             return
         }
-        pinUI.composer?.close()
+        closeComposer()
+        if let closing = pinUI.closing, closing.pin == pin.id, closing.reopen(pin, composer: composer, live: live, around: around) {
+            (pinUI.composer, pinUI.closing) = (closing, nil)
+            return
+        }
         let popover = PinPopover(pin: pin, composer: composer, live: live, send: { [weak self] input in self?.handle(.composer(input)) },
                                  zoom: { [weak self] request in self?.onZoom?(request) })
         pinUI.composer = popover
         popover.open(around, over: self)
         bringIntoViewSoon(popover)
+    }
+
+    private func closeComposer() {
+        guard let popover = pinUI.composer else { return }
+        pinUI.composer = nil
+        pinUI.closing = popover
+        popover.close { [weak self, weak popover] in
+            guard let self, pinUI.closing === popover else { return }
+            pinUI.closing = nil
+        }
     }
 
     /// Its pin was opened while out of view. The picture moves a turn later, once the core has finished.

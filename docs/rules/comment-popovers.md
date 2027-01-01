@@ -15,14 +15,21 @@ A pin's popover in the annotator (`PinPopoverPanel`, `PinPopoverWindow`) and a l
 - A spring ends once what is left of it moves no edge by a fifth of a point (`Curve.still`). A longer tail redraws the glass
   while the person types.
 - Glass cut to a free outline is drawn again at each step, which takes about 3 ms. So a step sets one path and lays the panel out
-  once, and the panel has room to spare from the moment it is shown (`PopoverPanel.spare`), so a letter that starts a new line
-  never resizes it: macOS takes about 6 ms to resize glass.
+  once, and one that moves no point of the outline by `PopoverPanel.leastCut` cuts nothing. The panel has room to spare from the
+  moment it is shown (`PopoverPanel.spare`), so a letter that starts a new line never resizes it: macOS takes about 6 ms to
+  resize glass. A live comment's has room on every side of its marker (`hasRoomOnEverySide`), since it is made and shown out of
+  sight before its marker's place is known.
 - The panel has no window shadow. macOS casts that from all the window draws, the soft shadow of Liquid Glass included, and so drew
   a dark line some 10 pt below a tall popover. `PopoverShadow` casts one from the outline, outside it only.
 - `PopoverLight` brings the marker's colour out along the edge, bright as the popover opens and faint once it is still. It keeps the
   arrow in sight on a dark page. A pin's popover takes its pin's colour.
 - The content keeps its size and place under a layer's mask while the outline moves, since AppKit draws the labels of a view again
-  when what clips it changes size.
+  when what clips it changes size. While the shoulders are still filling in, the mask fades the content out over some points inside
+  the edge (`PopoverShares.softEdge`), so a passing edge never cuts a word.
+- A comment's prompt and target are set once, before its field takes the keys: AppKit ends and starts the editing of a field whose
+  prompt changes, which takes about 3 ms. The field made ahead starts with the last comment's (`NoteAhead`).
+- A pin opened again while its popover is closing turns that popover round (`PinPopoverWindow.reopen`), so the shape goes on with
+  the speed it has. A new one would grow beside it.
 - A comment sent to a session closes at `PopoverMotion.leavingPace` from Return, and its marker leaves once `clearTime` has
   passed (`SentPinsTrip`), so the two never cross.
 - With Reduce Motion the popover only fades, whole, over 0.12 s. A popover that goes and comes back with its pin does that too.

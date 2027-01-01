@@ -74,7 +74,7 @@ final class LivePopoverPlaceTests: XCTestCase {
         while popover.side == .right, Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
         XCTAssertEqual(popover.side, .left)
         XCTAssertEqual(popover.size.height, size.height + 40)
-        XCTAssertLessThanOrEqual(try XCTUnwrap(popover.window).frame.maxX, visible.maxX)
+        XCTAssertLessThanOrEqual(try XCTUnwrap((popover.window as? PopoverPanel)?.bodyOnScreen).maxX, visible.maxX)
     }
 
     @MainActor

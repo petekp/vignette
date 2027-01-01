@@ -20,6 +20,36 @@ final class PopoverEdge: NSView {
 
 private let still: [String: CAAction] = ["path": NSNull(), "shadowPath": NSNull(), "position": NSNull(), "colors": NSNull(), "locations": NSNull()]
 
+/// The mask that cuts a popover's content to its outline.
+final class PopoverCut: CAShapeLayer {
+    override init() {
+        super.init()
+        shadowColor = .black
+        shadowOffset = .zero
+        actions = ["path": NSNull(), "fillColor": NSNull(), "shadowPath": NSNull(), "shadowRadius": NSNull(), "shadowOpacity": NSNull()]
+    }
+
+    override init(layer: Any) { super.init(layer: layer) }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// With a soft edge the content fades out inside `outline` over that many points: the mask is then only a blurred shadow,
+    /// drawn in from the outline by half of them.
+    func cut(to outline: CGPath, softEdge: CGFloat) {
+        let box = outline.boundingBoxOfPath, isSoft = softEdge > 0.3 && box.width > softEdge && box.height > softEdge
+        fillColor = isSoft ? nil : .black
+        shadowOpacity = isSoft ? 1 : 0
+        path = outline
+        guard isSoft else { return }
+        var drawnIn = CGAffineTransform(translationX: box.midX, y: box.midY)
+            .scaledBy(x: 1 - softEdge / box.width, y: 1 - softEdge / box.height)
+            .translatedBy(x: -box.midX, y: -box.midY)
+        shadowPath = outline.copy(using: &drawnIn)
+        shadowRadius = softEdge / 4
+    }
+}
+
 /// The shadow a popover casts and a hairline round it, both outside its outline alone, so the glass does not take them in.
 /// macOS would cast the window's own shadow from all the window draws. That includes the soft shadow of Liquid Glass, so
 /// it drew its line a few points below the popover.
@@ -63,7 +93,9 @@ final class PopoverShadow: CALayer {
 /// The light a popover brings out of its marker, in the marker's colour: a glow at the arrow, and a line that runs out along
 /// the edge. Both are bright as it opens and faint once it is still, where they keep the arrow in sight on a dark page.
 final class PopoverLight: CALayer {
-    var color: SRGB
+    var color: SRGB { didSet { shine() } }
+    /// How far the popover still is from its place, 1 as it leaves the marker.
+    var fresh: CGFloat = 1 { didSet { if fresh != oldValue { shine() } } }
     private let glow = CAGradientLayer()
     private let line = CAGradientLayer()
     private let onEdge = CAShapeLayer()
@@ -89,6 +121,7 @@ final class PopoverLight: CALayer {
         for part in [glow, line, onEdge, inside] { part.actions = still }
         line.mask = onEdge
         mask = inside
+        shine()
     }
 
     override init(layer: Any) {
@@ -99,13 +132,16 @@ final class PopoverLight: CALayer {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// `tip` is the arrow's, and `fresh` how far the popover still is from its place, 1 as it leaves the marker.
-    func follow(_ path: CGPath, from tip: CGPoint, fresh: CGFloat) {
+    /// `tip` is the arrow's.
+    func follow(_ path: CGPath, from tip: CGPoint) {
         inside.path = path
         glow.position = tip
         line.position = tip
         var ontoLine = CGAffineTransform(translationX: Self.lineReach.still - tip.x, y: Self.lineReach.still - tip.y)
         onEdge.path = path.copy(using: &ontoLine)
+    }
+
+    private func shine() {
         func between(_ still: CGFloat, _ setOut: CGFloat) -> CGFloat { still + (setOut - still) * fresh }
         let white = SRGB(red: 1, green: 1, blue: 1)
         func light(_ whiter: CGFloat, _ alpha: CGFloat) -> CGColor { color.mixed(with: white, by: whiter).cgColor.copy(alpha: alpha) ?? .clear }

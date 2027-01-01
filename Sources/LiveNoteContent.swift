@@ -37,6 +37,15 @@ final class NoteContent: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    /// Makes the field its window's first responder. One that is already keeps its editor: AppKit would end its editing and
+    /// start it again. Answers whether it was not.
+    @discardableResult func focusField() -> Bool {
+        guard let window else { return false }
+        if let editor = field.currentEditor(), window.firstResponder === editor { return false }
+        window.makeFirstResponder(field)
+        return true
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let isCommandReturn = event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command) && [36, 76].contains(event.keyCode)
         // Left to the menu's Close, the popover's window would close itself, and live ink would still count the note as open.
@@ -147,6 +156,20 @@ final class NoteContent: NSView {
 }
 
 extension NoteContent {
+    /// What a comment opens with before it has words.
+    struct Start {
+        var prompt: String?
+        var logo: NSImage?
+        var target: String
+    }
+    var start: Start {
+        get { Start(prompt: field.placeholderString, logo: session.logo, target: session.title) }
+        set {
+            field.placeholderString = newValue.prompt
+            session.show(logo: newValue.logo, title: newValue.target)
+        }
+    }
+
     static let askPlaceholder = "Ask about this"
     /// Until the first ask to a responder, the prompt says what it sees.
     static func firstAskPlaceholder(_ name: String) -> String { "Ask about this. \(name) sees each window you comment on, with its title and URL." }
