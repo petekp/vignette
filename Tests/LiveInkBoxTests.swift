@@ -114,6 +114,19 @@ final class LiveInkBoxTests: LiveInkListeningCase {
         XCTAssertEqual(liveInk.boxPin(a)?.pin.area, area.offsetBy(dx: 250, dy: 120))
     }
 
+    func testACommentHiddenWithItsWindowHangsFromItsMovedBoxOnceTheWindowCloses() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty)
+        let note = try write("make it blue", onWindow: page)
+        flick()
+        showPage(at: CGPoint(x: 200, y: 100))
+        XCTAssertNil(note.shownPlace)
+        closePage()
+        let marker = try XCTUnwrap(liveInk.boxPin(a)?.pin.square(UITweaks().markStyle.pin))
+        let place = try XCTUnwrap(liveInk.notePlace)
+        XCTAssertEqual(place.anchor, a)
+        XCTAssertTrue(place.at.intersects(marker), "hangs from \(place.at), and the marker is at \(marker)")
+    }
+
     func testABoxDeletedBeforeItsWindowClosedComesBackWhereItWasAndStaysThere() throws {
         let note = try write("make it blue", onWindow: page)
         flick()

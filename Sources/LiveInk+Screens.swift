@@ -96,8 +96,8 @@ extension LiveInk {
             if offset != .zero { moved = true }
             let mark = LiveWindows.translated(mark, by: offset)
             if var place = notePlace, place.anchor == mark.id {
-                // The field's place was taken before its window moved.
-                place = (offset == .zero ? note?.shownPlace : firstPlace(beside: mark)) ?? place
+                // The field's place was taken before its window or its box moved, and a field that is hidden has none on the screen.
+                place = (offset == .zero ? note?.shownPlace : nil) ?? firstPlace(beside: mark) ?? place
                 place.anchor = mark.id
                 notePlace = place
             }

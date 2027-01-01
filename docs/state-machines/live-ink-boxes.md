@@ -42,3 +42,4 @@ comment is in sight and live ink is not inking.
   one stands by, drawn again at the new place, for a window that can no longer be pictured (`Prepared.done`).
 - Esc in a drag drops a Return that waited for the hand. A Return in the drag sends once, also when another waited.
 - A window that closes while its comment is sent or deleted: the box comes back where it was and cannot be moved (`LiveBoxHand.stranded`).
+- A window that hides and then closes: the comment hangs from where its box is then, and not from where the comment opened.
