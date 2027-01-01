@@ -44,25 +44,25 @@ Owner: `ModifierChord.swift`. Tests: `ModifierChordTests`.
 
 Owns a `HeldChord`, the tap that hears the modifiers and the keys (`LiveListeningTap`, or the key monitors, which hear only the modifiers, without it) and a poll that detects a key the tap did not hear. `LiveInk.makeChord` creates it and `LiveInk.takeChord()` replaces it.
 
-**States**: `chord`, `tap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll), `lastFieldKey` (when a key typed for the note's field last went down, nil with no `LiveKeyTap`). Such a key does not count as one that went down. The states: not held (no `keyWatch`), held (`keyWatch` running).
+**States**: `chord`, `tap` (or the key monitors), `keyWatch: Timer?`, `beganAt` (set only from a tap or monitor event), `keyRead` (a key went down since the chord began, read at a poll), `lastFieldKey` (when a key typed for the note's field last went down, nil with no `LiveKeyTap`). Such a key does not count as one that went down. The states: not held (no `keyWatch`), held and waiting (`keyWatch` running).
 
 **Transitions**
 
 | State | Event | Next state | Effects |
 |---|---|---|---|
-| not held | tap or monitor `flagsChanged` giving `.began` | held | `keyWatch` created (`apply`), `beganAt` set |
-| held | tap or monitor `flagsChanged` giving `.ended` or `.interrupted` | not held | `keyWatch` invalidated first |
+| not held | tap or monitor `flagsChanged` giving `.began` | held | `keyWatch` created (`watchKeyboard`), `beganAt` set |
+| held | tap or monitor `flagsChanged` giving `.ended` or `.interrupted` | not held, or waiting | |
+| waiting | `flagsChanged` or `checkKeys` finds the modifiers up | not held | a release macOS never told of too |
 | held | the tap hears a key but Esc or Undo's, after `beganAt` and `lastFieldKey` | waiting | `cutShort()`: `.interrupted` |
-| held | 50 ms `checkKeys` reads a key down, first time | held | `keyRead` set; the chord ends one poll later, so a hotkey on the chord's own modifiers has had its press |
+| held | 50 ms `checkKeys` reads a key down, first time | held | `keyRead` set; the chord ends one poll later, so a hotkey on its modifiers has had its press |
 | held | `checkKeys` reads a key down with `keyRead` set or with other modifiers, or a `flagsChanged` event with `keyRead` set, or with other modifiers after a key went down | not held | `HeldChord.keyDown()` ends the chord as cut short; changes go to `apply` |
 | held | 50 ms `checkKeys` reads only flags | not held or held | `keyRead` cleared; `HeldChord.flagsChanged`; changes go to `apply` |
 | held | `cutShort()`: the note's list of targets opens | waiting | as a key: `.interrupted` |
-| held | `lastFieldKey` set to nil | held | `beganAt` moves past the field's last key, so that key does not end the chord now |
-| not held | `checkKeys` | — | the poll does not run |
+| held | `lastFieldKey` set to nil | held | `beganAt` moves past the field's last key, which then ends nothing |
 
 **Invariants**
 
-- The poll timer runs exactly while the chord is held. `apply` invalidates it before every change and creates it only on `.began`. Checked by: nothing.
+- The poll timer runs exactly while `HeldChord.needsRelease`: `chord`'s `didSet` starts and stops it. Checked by: `ModifierChordTests`.
 - The poll never produces `.began`, so `beganAt` always comes from a tap or monitor event. Checked by: nothing.
 
 **Late and concurrent answers**
