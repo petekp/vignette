@@ -87,6 +87,7 @@ final class LiveWindows {
         var moved = false
         /// Accessibility says when it moves.
         var tellsOfMoves = false
+        var element: AXUIElement?
 
         init(id: CGWindowID, pid: pid_t, app: String?, frame: CGRect, host: NSWindow?, overlay: WindowOverlay = WindowOverlay()) {
             self.id = id

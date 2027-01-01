@@ -132,8 +132,7 @@ final class LiveInk {
     var pins = LivePins()
     /// The press under way while inking, which places a pin or opens one.
     var press: Press?
-    /// The unsent pins that were away when last looked at (`followPinsInSight`).
-    var pinsAwayBefore: Set<Mark.ID> = []
+    let waiting = WaitingComments()
     /// When the person turned to the pin the field is on: the press that placed or clicked it, or Return.
     var turnedAt = Date()
     /// This hold placed a pin or opened one, or the person pressed on the field, so its keys are the field's.
@@ -207,6 +206,7 @@ final class LiveInk {
                 self?.bringNoteBack()
                 self?.followPinsInSight()
                 self?.openFieldOnPutBack()
+                self?.openComingComment()
                 self?.followBoxes()
                 self?.holdEscape()
                 self?.followChanges()

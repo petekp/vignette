@@ -29,6 +29,19 @@ enum WindowAccessibility {
         return id
     }
 
+    /// Raises the window `id` in its app, out of the Dock too. An app lists only its windows on the Space the person sees,
+    /// so `known` is the element found while it was there. False when the app did not, or without the permission.
+    static func raise(_ id: CGWindowID, of pid: pid_t, known: AXUIElement?) -> Bool {
+        guard let app = Self.app(pid) else { return false }
+        let listed = attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+        guard let window = listed.first(where: { windowID($0) == id }) ?? known else { return false }
+        if attribute(window, kAXMinimizedAttribute) as? Bool == true {
+            AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        }
+        AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+        return AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success
+    }
+
     static func isElectron(pid: pid_t) -> Bool {
         guard let bundle = NSRunningApplication(processIdentifier: pid)?.bundleURL else { return false }
         return FileManager.default.fileExists(atPath: bundle.appendingPathComponent("Contents/Frameworks/Electron Framework.framework").path)

@@ -75,7 +75,13 @@ extension LiveWindows {
             guard let element = elements.first(where: { WindowAccessibility.windowID($0) == id }) else { return }
             let added = [kAXMovedNotification, kAXResizedNotification].map { AXObserverAddNotification(box, element, $0 as CFString, refcon) }
             let owner = self
-            DispatchQueue.main.async { MainActor.assumeIsolated { owner?.windows[id]?.tellsOfMoves = added.allSatisfy { [.success, .notificationAlreadyRegistered].contains($0) } } }
+            nonisolated(unsafe) let found = element
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    owner?.windows[id]?.element = found
+                    owner?.windows[id]?.tellsOfMoves = added.allSatisfy { [.success, .notificationAlreadyRegistered].contains($0) }
+                }
+            }
             for name in [kAXWindowCreatedNotification, kAXSheetCreatedNotification] {
                 AXObserverAddNotification(box, app, name as CFString, refcon)
             }

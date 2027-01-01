@@ -103,6 +103,8 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 
 Pins out of sight (`waitingPins`: on a minimized or covered window or another Space) are passed over by `pressReturn`, `pressCommandReturn`, `discardTakenByEsc`, `button`, `isAllSaid` and `nextNumber`, and by Undo. The ask that sends itself as the person stops talking (`sendSaidPins`) passes over those in `givenBack` as well, and words heard on them do not start it.
 
+A pin out of sight that the person chose in the menu is `waiting.coming` until the field opens on it (`goTo`, `openComingComment`). Its window is asked forward (`asked`) once no words are still coming. It is dropped 5 s after that, and when the pin is gone, `open` changed since, another app came forward or a hold begins. Tests: `LiveInkWaitingTests`.
+
 **Who owns a pin's words**
 
 `LivePins` owns them from the first letter, in the pin's entry, first in `unsent` and then in `sent`. The copy on

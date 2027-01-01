@@ -56,6 +56,16 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   no picture, and it keeps its words. One whose box shows is in sight though its teardrop does not, and so is the one the person is typing on. Which pins are covered is read from the window
   list ten times a second, and again at Return and as a press starts (`LiveWindows.lookForCovered`). A floating panel that fills
   the screen counts as clear.
+- The menu bar icon counts the pins out of sight, and its menu lists them by number, each with its words, the window it is on and why it
+  cannot be seen (`LiveInk+WaitingComments.swift`, `LiveWindows.whyHidden`). The number changes where `followPinsInSight` finds the pins away
+  changed, so it is the count Return passes over. A pin without words is listed by its window's title.
+- Choosing one brings its window forward (`LiveWindows.bringForward`), and the field opens on it once it is in sight and its app has the keys, or
+  0.6 s after it is in sight (`openComingComment`). None of it sends, deletes or changes a pin:
+  - Words still coming from speech go first, since they can send every pin in sight.
+  - The field stays closed when the pin is not in sight within 5 s, as when it is past its window's or the screen's edge. It stays closed too when the
+    field went to another pin meanwhile, another app came forward, a hold began, or a field by the pointer has words, which no pin would keep.
+  - Without the whole Accessibility permission macOS lets Vignette bring an app forward and not choose among its windows. So a window under
+    another window of its own app stays there, and its pin waits on.
 - Stopping an ask, with Esc or its ×, gives its pins back with their words, and the field opens on the newest
   (`LiveInk.takeBackPins`). A field up already, as when the × is clicked while typing, stays where it is
   (`LiveInk.fieldMayOpen`). Until the field opens on a pin that came back without it, the ask that goes as

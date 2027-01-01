@@ -204,7 +204,7 @@ final class LiveWindowsLiftTests: XCTestCase {
             [kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
              kCGWindowBounds as String: frame.dictionaryRepresentation]
         }
-        func covers(_ window: [String: Any]) -> Bool { !LiveWindows.covers(in: [window], own: 1, ownTitled: [6], screens: [screen]).isEmpty }
+        func covers(_ window: [String: Any]) -> Bool { !LiveWindows.hiding(in: [window], own: 1, ownTitled: [6], screens: [screen]).isEmpty }
         XCTAssertTrue(covers(window(1, over)))
         XCTAssertTrue(covers(window(2, screen)), "an app in full screen")
         XCTAssertTrue(covers(window(3, layer: 3, over)))

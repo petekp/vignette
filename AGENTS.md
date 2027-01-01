@@ -41,7 +41,7 @@ tests. A new rule goes in its area's file, and a new area gets a file and an ent
 - Before changing setup, the Settings window or the menu bar icon (`Setup*.swift`,
   `SettingsWindow.swift`, `SettingsView.swift`, `SettingsRows.swift`, `SettingsMasthead.swift`, `MainMenu.swift`, `MenuBarIntro*.swift`, `IntroFunnel.metal`,
   `IntroLab.swift`, `FunnelFlight.swift`, `DropLanding.swift`, `PermissionRow.swift`,
-  `AccessibilityPermission.swift`, `AccessibilityExtras.swift`, `AccessibilityGuide*.swift`, `AppLocation.swift`, `LoginItem.swift`, `Updater.swift`, `BuildInfo.swift`,
+  `AccessibilityPermission.swift`, `AccessibilityExtras.swift`, `StatusCount.swift`, `AccessibilityGuide*.swift`, `AppLocation.swift`, `LoginItem.swift`, `Updater.swift`, `BuildInfo.swift`,
   `ProblemReport.swift`, `PickerQuestion.swift`, `SystemPrompts.swift`), read `docs/rules/setup-and-updates.md`. The status item's place is in
   `docs/rules/capture.md`.
 - Before changing the stack or the corner (`Stack*.swift`, `UndoTimeline*.swift`, `OlderShots.swift`, `CardPictures.swift`,
@@ -132,7 +132,7 @@ These files hold code for several areas. Read the file for the part you change:
   `moveFrame` and the zoom, `zoom.md`; `offerTyping`, `annotator-toolbar.md`; the title
   (`AnnotationController+Title.swift`), `agent-push.md`; `applyTweaks`, `settings.md`.
 - `AppDelegate*.swift`: `main` and the reply command, `replies.md`; `connections` and Send,
-  `send.md`; the plugin's install, `agent-plugin.md`; setup, `setup-and-updates.md`; Copy on
+  `send.md`; the plugin's install, `agent-plugin.md`; setup and the menu bar icon, `setup-and-updates.md`; the live comments in its menu (`AppDelegate+WaitingComments.swift`), `docs/live-ink-pins.md`; Copy on
   a card (`copyAnnotated`), `editor-and-drawings.md`.
 - `EditorView*.swift`: `editor-and-drawings.md`; `setSize`, `restDelay` and the zoom steps,
   `zoom.md`; `takesKey` and `enterCanvas`, `annotator-toolbar.md`; `take`, `flights-and-presses.md`.

@@ -7,6 +7,30 @@ extension AppDelegate {
         statusItem?.button.flatMap { MenuBarIntro.canSee($0) ? $0 : nil }
     }
 
+    func updateStatusItem() {
+        if settings.data.hideMenuBarIcon {
+            if let item = statusItem { NSStatusBar.system.removeStatusItem(item) }
+            statusItem = nil
+            return
+        }
+        guard statusItem == nil else { return }
+        // On a crowded menu bar macOS drops a new item into the space under the notch, where it is
+        // invisible. Seed a spot near the right edge once; after that macOS remembers where the user drags it.
+        let positionKey = "NSStatusItem Preferred Position \(Identity.statusItemAutosaveName)"
+        if UserDefaults.standard.object(forKey: positionKey) == nil { UserDefaults.standard.set(80, forKey: positionKey) }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.autosaveName = NSStatusItem.AutosaveName(Identity.statusItemAutosaveName)
+        let image = NSImage(named: "MenuBarIcon")
+        image?.isTemplate = true
+        image?.accessibilityDescription = Identity.name
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+        statusItem = item
+        statusCount.show(0, on: item)
+        statusCount.icon = image
+    }
+
     /// The hole is half a point smaller than the dot it frames, so the two overlap and no background
     /// shows between them.
     static func ring(size: CGFloat, hole: CGFloat) -> NSImage {
@@ -21,13 +45,13 @@ extension AppDelegate {
         return image
     }
 
-    /// The icon with a clear circle filling `dot`, which is in the button's coordinates.
-    /// The button draws the icon at its own size, centred.
-    static func icon(_ icon: NSImage, clearedAround dot: NSRect, in button: NSStatusBarButton) -> NSImage {
+    /// The icon with a clear circle filling `dot`, which is in the coordinates of `area`. The icon is drawn there at its own
+    /// size, centred.
+    static func icon(_ icon: NSImage, clearedAround dot: NSRect, in area: NSRect, flipped: Bool) -> NSImage {
         let size = icon.size
-        let origin = NSPoint(x: (button.bounds.width - size.width) / 2, y: (button.bounds.height - size.height) / 2)
+        let origin = NSPoint(x: (area.width - size.width) / 2, y: (area.height - size.height) / 2)
         var center = NSPoint(x: dot.midX - origin.x, y: dot.midY - origin.y)
-        if button.isFlipped { center.y = size.height - center.y }
+        if flipped { center.y = size.height - center.y }
         let radius = dot.width / 2
         let image = NSImage(size: size, flipped: false) { rect in
             icon.draw(in: rect)
@@ -56,16 +80,16 @@ extension AppDelegate {
         let duration = 0.3 * settings.motionScale
         let dotSize: CGFloat = 4, outline: CGFloat = 1, gap: CGFloat = 1
         let size = dotSize + outline * 2
-        let bounds = button.bounds
+        let bounds = statusCount.iconArea(in: button)
         let frame = NSRect(x: bounds.maxX - 1 - size, y: button.isFlipped ? 0 : bounds.height - size, width: size, height: size)
         if wanted, statusDot.badge == nil, let leaving = statusDot.exit?.badge {
             statusDot.exit = nil
             statusDot.badge = leaving
-            setIcon(Self.icon(icon, clearedAround: frame.insetBy(dx: -gap, dy: -gap), in: button), on: button, fading: duration)
+            setIcon(Self.icon(icon, clearedAround: frame.insetBy(dx: -gap, dy: -gap), in: bounds, flipped: button.isFlipped), on: button, fading: duration)
             springDot(leaving, appearing: true, duration: duration)
         } else if wanted, statusDot.badge == nil {
             let badge = NSView(frame: frame)
-            badge.autoresizingMask = [.minXMargin, button.isFlipped ? .maxYMargin : .minYMargin]
+            badge.autoresizingMask = [.maxXMargin, button.isFlipped ? .maxYMargin : .minYMargin]
             badge.wantsLayer = true
             // A template image, so the menu bar draws the outline in the icon's colour: white on a
             // dark bar, black on a light one.
@@ -78,12 +102,11 @@ extension AppDelegate {
             dot.layer?.cornerRadius = dotSize / 2
             badge.addSubview(dot)
             statusDot.fill = dot
-            setIcon(Self.icon(icon, clearedAround: frame.insetBy(dx: -gap, dy: -gap), in: button), on: button, fading: duration)
+            setIcon(Self.icon(icon, clearedAround: frame.insetBy(dx: -gap, dy: -gap), in: bounds, flipped: button.isFlipped), on: button, fading: duration)
             button.addSubview(badge)
             statusDot.badge = badge
-            guard duration > 0, let layer = badge.layer else { return }
-            layer.opacity = 0
-            layer.transform = CATransform3D.scale(0.3, about: CGPoint(x: size / 2, y: size / 2))
+            guard duration > 0 else { return }
+            badge.hideOnStatusItem(small: true)
             springDot(badge, appearing: true, duration: duration)
         } else if !wanted, let badge = statusDot.badge {
             statusDot.badge = nil
@@ -95,46 +118,14 @@ extension AppDelegate {
         }
     }
 
-    /// Springs the dot in or out from wherever it is drawn now, so a dot wanted again mid-exit
-    /// reverses. A dot that left is removed once its exit finishes, unless it is wanted again in the
-    /// meantime, which clears `statusDot.exit`.
+    /// A dot that left is removed once its exit finishes, unless it is wanted again in the meantime, which clears
+    /// `statusDot.exit`.
     private func springDot(_ badge: NSView, appearing: Bool, duration: Double, exit: DotExit? = nil) {
-        guard let layer = badge.layer else { return }
-        let shown = layer.presentation() ?? layer
-        let fromOpacity = shown.opacity
-        let fromTransform = shown.transform
-        let size = badge.bounds.width
-        let small = CATransform3D.scale(0.3, about: CGPoint(x: size / 2, y: size / 2))
-        let toOpacity: Float = appearing ? 1 : 0
-        let toTransform = appearing ? CATransform3DIdentity : small
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        if let exit {
-            CATransaction.setCompletionBlock { [weak self] in
-                guard let self, self.statusDot.exit === exit else { return }
-                self.statusDot.exit = nil
-                exit.badge.removeFromSuperview()
-            }
+        badge.springOnStatusItem(appearing: appearing, motion: duration, fade: duration) { [weak self] in
+            guard let self, let exit, self.statusDot.exit === exit else { return }
+            self.statusDot.exit = nil
+            exit.badge.removeFromSuperview()
         }
-        layer.removeAnimation(forKey: "scale")
-        layer.removeAnimation(forKey: "fade")
-        layer.opacity = toOpacity
-        layer.transform = toTransform
-        if duration > 0 {
-            let scale = CASpringAnimation(perceptualDuration: duration, bounce: appearing ? 0.3 : 0)
-            scale.keyPath = "transform"
-            scale.fromValue = fromTransform
-            scale.toValue = toTransform
-            scale.duration = scale.settlingDuration
-            let fade = CASpringAnimation(perceptualDuration: appearing ? duration / 2 : duration, bounce: 0)
-            fade.keyPath = "opacity"
-            fade.fromValue = fromOpacity
-            fade.toValue = toOpacity
-            fade.duration = fade.settlingDuration
-            layer.add(scale, forKey: "scale")
-            layer.add(fade, forKey: "fade")
-        }
-        CATransaction.commit()
     }
 
     private func setIcon(_ image: NSImage, on button: NSStatusBarButton, fading duration: Double) {
@@ -145,7 +136,7 @@ extension AppDelegate {
             transition.duration = duration
             layer.add(transition, forKey: "icon")
         }
-        button.image = image
+        statusCount.icon = image
     }
 }
 
