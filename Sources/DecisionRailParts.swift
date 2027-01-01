@@ -169,7 +169,7 @@ final class RailShadow: RailBox {
     }
 }
 
-/// The rail's surface, as tall as its panel. The rail's edge cuts it.
+/// The rail's surface, as tall as the rail gets on its way. The rail's edge cuts it.
 struct RailGlass: View {
     var body: some View {
         Rectangle().fill(.ultraThinMaterial)

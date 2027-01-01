@@ -75,6 +75,8 @@ A decision is a question an agent asks about its card, with the options the pers
   thread holds up the work after a press.
 - An answered question's other options get their words after the rail's first frame, one a turn (`addWordsInTurns`), so it opens
   no later for them. The view of the card before it is taken down after that frame too.
+- The glass is as tall as the rail gets during the move, and no taller (`DecisionRailView.place`). The window server blurs all of it, also
+  what the rail's edge cuts off, and glass as tall as the panel made the screen miss a frame as a fold started.
 - The question's scroll bar is drawn over the cards, whatever the Mac's setting (`RailQuestionScroll`), or it would cut off their right edge.
 - Send's title moves by `SendTitleMotion`: "Send" stays one piece in its place, the rest comes in
   and goes out at the button's edge, and the width springs from where it is. "Change to" shares no word

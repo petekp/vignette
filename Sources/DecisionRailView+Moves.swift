@@ -64,20 +64,21 @@ extension DecisionRailView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        fit(rest)
         let step = 1.0 / 120, end = motion.end
         let way = motion.isMoving(at: now) ? stride(from: now, to: end, by: step).map { places(motion.pose(at: $0), pictureTop: pictureTop) } : []
+        let tallest = (way + [rest]).map(\.pose.height).max() ?? rest.pose.height
+        fit(rest, glassHeight: tallest.rounded(.up))
         for piece in pieces() { piece.play(way, to: rest, from: now, step: step) }
     }
 
-    private func fit(_ places: DecisionRailPlaces) {
+    private func fit(_ places: DecisionRailPlaces, glassHeight: CGFloat) {
         let pose = places.pose, width = Self.width, side = Self.side, card = Self.cardWidth
         let frame = NSRect(x: Self.padding, y: Self.padding + places.top, width: width, height: pose.height)
         shown.frame = bounds
         shade.frame = frame
         shade.fit(height: pose.height)
         body.frame = frame
-        glass.frame = NSRect(x: 0, y: 0, width: width, height: bounds.height)
+        glass.frame = NSRect(x: 0, y: 0, width: width, height: glassHeight)
         edge.frame = frame.insetBy(dx: -0.5, dy: -0.5)
         question.frame = NSRect(x: 0, y: 0, width: width, height: pose.shownQuestion)
         document.frame = NSRect(x: 0, y: 0, width: width, height: pose.head + pose.options + pose.foot)
