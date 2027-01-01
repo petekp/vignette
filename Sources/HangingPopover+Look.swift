@@ -11,7 +11,7 @@ extension HangingPopover {
         fade.duration = max(duration, 0.001)
         fade.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + delay
         fade.fillMode = .backwards
-        layer.add(fade, forKey: "look")
+        layer.add(fade, forKey: kCATransition)
     }
 
     /// Takes the popover off the screen in one frame, before its window closes. The window's alpha alone was applied
@@ -25,8 +25,8 @@ extension HangingPopover {
         CATransaction.flush()
     }
 
-    /// A picture of the whole popover would stand over one that shrinks.
-    func dropLook() { frameLayer?.removeAnimation(forKey: "look") }
+    /// A picture of the whole popover would stand over one that shrinks. A layer keeps its transition under this key, whatever key it was added with.
+    func dropLook() { frameLayer?.removeAnimation(forKey: kCATransition) }
 
     /// The layer that holds the popover's glass and its content.
     private var frameLayer: CALayer? { panel.glass.layer }
