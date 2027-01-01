@@ -249,8 +249,11 @@ extension LiveInk {
     /// The unsent pins Esc takes once the field is closed: those in sight without words.
     var pinsEscTakes: Set<Mark.ID> { Set(pins.takenByEsc(waiting: waitingPins).map(\.id)) }
 
-    /// The field goes to an unsent pin, with its words and the keys.
+    /// The field goes to an unsent pin in sight, with its words and the keys.
     func openField(on id: Mark.ID) {
+        guard !waitingPins.contains(id) else {
+            return Log.write("[live-ink] no field on pin \(pins.entry(id)?.number ?? 0): it is out of sight")
+        }
         keepWords()
         pins.open(id)
         holdUsesNote = true

@@ -136,7 +136,8 @@ unsent pins, so a pin placed after another pin's window closed starts a new one,
 **Late and concurrent answers**
 
 - Words heard for a pin whose words the person deleted: `typed` keeps them off it, and `SpokenTurns.forget` does once it takes speech again. Checked by: `LiveInkListeningTests`.
-- Words said by the pointer, and then a pin with words clicked: the pin keeps its own, and those said go (`showWords`). Checked by: `LiveInkListeningTests`.
+- Words typed or said by the pointer, and then a pin with words clicked: they go after the pin's own (`showWords`). Checked by: `LiveInkListeningTests`, `LiveInkBoxTests`.
+- A pin that went out of sight as it was pressed: no field opens on it (`openField`). Checked by: `LiveInkBoxTests`.
 - Text composed but not confirmed as the field moves to another pin: `keepWords` leaves it on its own pin, and `endComposing` keeps AppKit's report of it off the next. Checked by: `LiveInkListeningTests`.
 - Words heard after the field moved: `SpokenTurns` gives each word to the pin the field was on when the word began. A turn starts at the press that placed or opened its pin, so words said before the field got there move to the new pin (`heard` in `showWords`).
 - Esc after a pin is placed over a menu, before its field opens: `dropWaitingPin` takes that pin off, and a field up on another pin stays. It ends the wait too, so the menu stays open, also when the chord is let go after it (`menusStayOpen`).

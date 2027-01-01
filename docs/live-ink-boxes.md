@@ -7,7 +7,8 @@ The rest of live ink's rules, and which file owns which part, are in `docs/live-
 
 - `LiveBoxTap` takes the left button's presses on a box before the app under it hears them, with the drags and the release
   that follow. It is on only while an unsent comment is in sight and live ink is not inking, which has a tap of its own.
-  macOS makes one only for an app trusted for Accessibility. Without it, or when macOS refuses it, a press goes to the app.
+  macOS makes one only for an app trusted for Accessibility. Without it, or when macOS refuses it, a press goes to the app. Once the app is
+  trusted, `followBoxes` asks again every second (`LiveBoxHand.mayAskForTap`).
 - A box's line, its corners and its marker always belong to Vignette. Its inside does only while its comment has the keys, so a
   click in the page under an older comment works as it does anywhere (`LiveBox.part`). The marker wins over the corner it stands on.
 - The press is the app's when another window, a popover, a prompt of macOS's, or the Dock or menu bar is over the box there
