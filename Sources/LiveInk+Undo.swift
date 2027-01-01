@@ -105,8 +105,9 @@ extension LiveInk {
     /// The chord was let go with no field open: it goes to the comment this hold's last Undo changed, when that is in sight.
     func openFieldOnUndone() -> Undone? {
         defer { undo.undone = nil }
-        guard let undone = undo.undone, !chordInterrupted, note == nil, pins.open == nil, pins.entry(undone.id) != nil,
-              !waitingPins.contains(undone.id) else { return nil }
+        guard let undone = undo.undone, !chordInterrupted, note == nil, pins.open == nil, pins.entry(undone.id) != nil else { return nil }
+        windows.lookForCovered()
+        guard !waitingPins.contains(undone.id) else { return nil }
         pins.open(undone.id)
         holdUsesNote = true
         return undone

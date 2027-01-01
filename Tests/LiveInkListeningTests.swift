@@ -309,7 +309,7 @@ final class LiveInkListeningTests: LiveInkListeningCase {
         XCTAssertEqual(liveInk.pins.entry(b)?.words, "blue")
     }
 
-    func testWordsSaidByThePointerFillAnEmptiedPinAndLeaveATypedOneAlone() throws {
+    func testWordsSaidByThePointerFillAnEmptiedPinAndGoAfterTheWordsOfATypedOne() throws {
         for typed in ["", "typed"] {
             let note = openNote(on: nil)
             liveInk.pins.place(a)
@@ -321,12 +321,12 @@ final class LiveInkListeningTests: LiveInkListeningCase {
             try moveField(to: a, at: 1, in: note)
             try say("this", at: 1.2)
             endListening()
-            XCTAssertEqual(liveInk.pins.entry(a)?.words, typed.isEmpty ? "make this" : "typed")
-            XCTAssertEqual(note.content.field.stringValue, typed.isEmpty ? "make this" : "typed")
+            XCTAssertEqual(liveInk.pins.entry(a)?.words, typed.isEmpty ? "make this" : "typed make")
+            XCTAssertEqual(note.content.field.stringValue, typed.isEmpty ? "make this" : "typed make")
         }
     }
 
-    func testWordsSaidByThePointerInTheHoldBeforeLeaveATypedPinAlone() throws {
+    func testWordsSaidByThePointerInTheHoldBeforeGoAfterTheWordsOfATypedPin() throws {
         let note = openNote(on: nil)
         liveInk.pins.place(a)
         liveInk.pins.type("typed", on: a)
@@ -337,10 +337,10 @@ final class LiveInkListeningTests: LiveInkListeningCase {
         try listen()
         try moveField(to: a, at: 1, in: note)
         endListening()
-        XCTAssertEqual(liveInk.pins.entry(a)?.words, "typed")
+        XCTAssertEqual(liveInk.pins.entry(a)?.words, "typed make")
     }
 
-    func testAPinSaidBeforeKeepsItsWordsWhenOthersAreSaidByThePointer() throws {
+    func testWordsSaidByThePointerGoAfterThoseSaidOnThePinBefore() throws {
         let note = openNote(on: nil)
         liveInk.pins.place(a)
         liveInk.pins.write("old", on: a)
@@ -349,6 +349,6 @@ final class LiveInkListeningTests: LiveInkListeningCase {
         try say("new")
         try moveField(to: a, at: 1, in: note)
         endListening()
-        XCTAssertEqual(liveInk.pins.entry(a)?.words, "old")
+        XCTAssertEqual(liveInk.pins.entry(a)?.words, "old new")
     }
 }

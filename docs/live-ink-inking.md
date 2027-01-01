@@ -12,7 +12,9 @@ The chord, the pointer while it is held, and how ink and an agent's shapes are d
   key and the pair's modifiers from the HID state every 50 ms while it is held, and `keyWentDown` decides from both.
   macOS 27.3 updates that key only twice a second: a key only the HID state has ends the hold up to
   half a second late there, and one pressed within half a second of the pair may not end it. A release nothing
-  heard still ends the hold, as do sleep and a switch to another user. It has no hold threshold; the
+  heard still ends the hold, as do sleep and a switch to another user. macOS can lose the release while the main thread is
+  behind, so the pair is read every 50 ms after a key has ended the hold too, until it is up. Without that the next hold
+  would ink nothing. It has no hold threshold; the
   pointer waits `ui.liveInkFieldDelay` instead before it changes, or changes at the first press, and the focus
   and the backdrop's capture wait with it. An overlay never becomes key.
 - While the chord is held, `InkGelWarmth` commits a one-pixel clear on the gels' queue as the hold begins and every 0.5 s.

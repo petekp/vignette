@@ -130,7 +130,11 @@ extension LiveInk {
         guard !awaitingField.isEmpty else { return }
         let personWentElsewhere = escapeAfterRelease == nil
         guard !personWentElsewhere, fieldMayOpen || !mayInk() else { return awaitingField = [] }
-        guard mayInk(), flyingBack.isDisjoint(with: awaitingField), pins.openRestored(awaitingField, waiting: waitingPins) else { return }
+        let waiting = waitingPins
+        let maySee = pins.unsent.contains { awaitingField.contains($0.id) && !waiting.contains($0.id) }
+        guard mayInk(), flyingBack.isDisjoint(with: awaitingField), maySee else { return }
+        windows.lookForCovered()
+        guard pins.openRestored(awaitingField, waiting: waitingPins) else { return }
         awaitingField = []
         stopListening()
         showNote()

@@ -13,6 +13,8 @@ struct HeldChord {
     /// Shift may join the chord without ending it, for a capital typed with the chord held.
     var shiftMayJoin = false
     private var waitingForRelease = false
+    /// It is held, or it was held and ended, and its modifiers must come up before it may begin.
+    var needsRelease: Bool { isHeld || waitingForRelease }
 
     init(_ flags: NSEvent.ModifierFlags) {
         self.flags = flags.intersection(Self.modifiers)
@@ -78,14 +80,15 @@ struct HeldChord {
 ///
 /// While the chord is held, the HID state is asked every 50 ms whether a key has gone down that the tap did not
 /// hear (`keyWentDown`), and whether the chord's modifiers are still down: a release nothing heard, with
-/// Accessibility taken away or Secure Event Input on, would leave inking taking every click. The poll cannot tell
+/// Accessibility taken away or Secure Event Input on, would leave inking taking every click. The modifiers are asked
+/// after a key has ended the chord too, until they are up: the next hold would begin nothing otherwise. The poll cannot tell
 /// which key went down, so a key it reads ends the chord one poll later, when the hotkey on Esc or Undo has had its press.
 /// A key read as the chord's modifiers change was a shortcut's, so the chord ends then, as cut short.
 ///
 /// A key typed into live ink's note with the chord held is not a shortcut's (`lastFieldKey`).
 @MainActor
 final class ModifierChord {
-    private var chord: HeldChord
+    private var chord: HeldChord { didSet { watchKeyboard() } }
     private var monitors: KeyMonitors?
     private var tap: LiveListeningTap?
     private let tag: String
@@ -176,18 +179,21 @@ final class ModifierChord {
     }
 
     private func apply(_ change: HeldChord.Change) {
+        keyRead = false
+        changed(change)
+    }
+
+    private func watchKeyboard() {
+        guard chord.needsRelease != (keyWatch != nil) else { return }
         keyWatch?.invalidate()
         keyWatch = nil
-        keyRead = false
-        if change == .began {
-            let watch = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.checkKeys() }
-            }
-            // The common modes, so it runs during a menu's or a drag's tracking too.
-            RunLoop.main.add(watch, forMode: .common)
-            keyWatch = watch
+        guard chord.needsRelease else { return }
+        let watch = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkKeys() }
         }
-        changed(change)
+        // The common modes, so it runs during a menu's or a drag's tracking too.
+        RunLoop.main.add(watch, forMode: .common)
+        keyWatch = watch
     }
 
     /// Ends the chord as a key does, as the start of a shortcut.
@@ -203,7 +209,7 @@ final class ModifierChord {
 
     private func checkKeys() {
         let held = NSEvent.ModifierFlags(rawValue: UInt(CGEventSource.flagsState(.hidSystemState).rawValue))
-        if keyWentDown() {
+        if chord.isHeld, keyWentDown() {
             if keyRead || !chord.isKept(by: held), let change = chord.keyDown() { _ = chord.flagsChanged(held); return apply(change) }
             keyRead = true
         } else {
