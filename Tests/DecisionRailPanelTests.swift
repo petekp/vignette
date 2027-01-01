@@ -144,6 +144,7 @@ final class DecisionRailPanelTests: XCTestCase {
 
     @MainActor
     func testAPressInTheWordsDuringAFoldPutsTheCaretAtTheirEnd() throws {
+        try XCTSkipIf(Settings.shared.motionScale == 0, "Reduce Motion is on, so the panel does not fold")
         let toolbar = AnnotatorToolbar(), panel = toolbar.railPanel
         let rail = DecisionRailPanel(panel: panel, bar: toolbar.model)
         rail.onChangeAnswer = { rail.model?.rail.changeAnswer() }
