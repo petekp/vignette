@@ -317,14 +317,70 @@ final class LiveInkBoxTests: LiveInkListeningCase {
         XCTAssertEqual(liveInk.pins.sent.map(\.words), [])
     }
 
-    func testATapThatMacOSRefusedIsAskedForAgainOnceNoCommentIsLeft() throws {
-        let note = try write("make it blue")
-        liveInk.boxes.isTapRefused = true
+    func testATapThatMacOSRefusedIsAskedForAgainOnceTheAppIsTrusted() throws {
+        _ = try write("make it blue")
+        var asked = 0, isTrusted = false
+        liveInk.boxes.startTap = { _ in
+            asked += 1
+            return nil
+        }
+        liveInk.boxes.isTrusted = { isTrusted }
         liveInk.followBoxes()
-        XCTAssertTrue(liveInk.boxes.isTapRefused)
-        try deleteAll(in: note)
-        liveInk.pressReturn(command: false)
         liveInk.followBoxes()
-        XCTAssertFalse(liveInk.boxes.isTapRefused)
+        XCTAssertEqual(asked, 1)
+        Thread.sleep(forTimeInterval: LiveBoxHand.tapRetry)
+        liveInk.followBoxes()
+        XCTAssertEqual(asked, 1, "not trusted yet")
+        isTrusted = true
+        Thread.sleep(forTimeInterval: LiveBoxHand.tapRetry)
+        liveInk.followBoxes()
+        XCTAssertEqual(asked, 2)
+    }
+
+    func testAPressOpensACommentThatTheLastLookTookForCovered() throws {
+        _ = try write("make it blue", onWindow: page)
+        liveInk.closeField()
+        let draft = a
+        liveInk.windows.drafts = { [draft] }
+        showPage(under: [list(8, CGRect(x: 0, y: 0, width: 600, height: 500))])
+        liveInk.windows.lookForCovered()
+        XCTAssertEqual(liveInk.waitingPins, [a])
+        press()
+        XCTAssertEqual(liveInk.pins.open, a)
+        XCTAssertEqual(liveInk.boxes.selected, a)
+        XCTAssertEqual(liveInk.note?.content.field.stringValue, "make it blue")
+    }
+
+    func testAPressOnACommentThatJustWentOutOfSightOpensNoField() throws {
+        _ = try write("make it blue")
+        liveInk.closeField()
+        liveInk.windows.windows[7]?.onScreen = false
+        press()
+        XCTAssertNil(liveInk.note)
+        XCTAssertNil(liveInk.pins.open)
+        XCTAssertNil(liveInk.boxes.selected)
+        XCTAssertNil(liveInk.boxes.drag)
+        XCTAssertEqual(words, ["make it blue"])
+
+        liveInk.windows.windows[7]?.onScreen = true
+        press()
+        XCTAssertEqual(liveInk.pins.open, a)
+        XCTAssertEqual(liveInk.note?.content.field.stringValue, "make it blue")
+    }
+
+    func testWordsInTheFieldByThePointerGoAfterThoseOfTheCommentPressed() throws {
+        _ = try write("make it blue")
+        liveInk.closeField()
+        let before = liveInk.pins
+        let note = openNote(on: nil)
+        liveInk.isInking = false
+        liveInk.pins = before
+        putInSight([a])
+        liveInk.windows.drafts = nil
+        try type("and wider", in: note)
+        press()
+        XCTAssertEqual(words, ["make it blue and wider"])
+        XCTAssertEqual(note.content.field.stringValue, "make it blue and wider")
+        XCTAssertEqual(liveInk.notePlace?.anchor, a)
     }
 }

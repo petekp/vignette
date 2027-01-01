@@ -7,7 +7,7 @@ extension LiveInk {
     /// before each wait, as it does `holdEscape`.
     func followBoxes() {
         let hasPins = isOn && !pins.unsent.isEmpty
-        if pins.unsent.isEmpty { (boxes.isTapRefused, boxes.put) = (false, [:]) }
+        if pins.unsent.isEmpty { boxes.put = [:] }
         guard hasPins || boxes.tap != nil || boxes.selected != nil || boxes.drag != nil else { return }
         if let drag = boxes.drag, !mayDrag(drag.id) { endDrag() }
         endSelectionWhenOver()
@@ -15,7 +15,7 @@ extension LiveInk {
         guard boxes.tap?.holdsPress != true || forgetsLostPress() else { return }
         let shown = hasPins && !isInking && press == nil && !ownMenus.isOpen && mayInk() ? boxesInSight() : []
         guard !shown.isEmpty else { return letGoOfBoxes() }
-        if boxes.tap == nil, !boxes.isTapRefused { startBoxTap() }
+        if boxes.tap == nil, boxes.mayAskForTap(at: CACurrentMediaTime()) { startBoxTap() }
         let watch = LiveBoxTap.Watch(boxes: shown, popovers: popoversInSight(), ownWindows: Self.windowsThatTakePresses(),
                                      ownTitled: Self.numbers(of: LiveWindows.titledWindows()),
                                      screens: StateReport.screenFrames, visible: NSScreen.screens.map { StateReport.flipped($0.visibleFrame) })
@@ -27,11 +27,13 @@ extension LiveInk {
     }
 
     private func startBoxTap() {
-        boxes.tap = LiveBoxTap.start { [weak self] input in self?.boxActed(input) }
+        boxes.tap = boxes.startTap { [weak self] input in self?.boxActed(input) }
         guard boxes.tap != nil else {
-            boxes.isTapRefused = true
-            return Log.write("[live-ink] macOS refused the box tap: a press on a box goes to the app")
+            if boxes.tapRefusedAt == nil { Log.write("[live-ink] macOS refused the box tap: a press on a box goes to the app") }
+            boxes.tapRefusedAt = CACurrentMediaTime()
+            return
         }
+        boxes.tapRefusedAt = nil
         boxes.pointerWatch = [GlobalEvents.shared.add(matching: .mouseMoved) { [weak self] event in
             self?.boxes.pointer = CGPoint(x: event.locationInWindow.x, y: StateReport.primaryHeight - event.locationInWindow.y)
             self?.boxes.pointerAtRelease = nil
@@ -165,8 +167,8 @@ extension LiveInk {
             if note.search.open != nil { note.search.leavePickingNamed() }
             note.endComposing()
             note.takeKeys()
-        } else {
-            openField(on: id)
+        } else if !openField(on: id) {
+            return
         }
         selectBox(clicks == 2 && wasSelected ? nil : id)
         self.point(at: (id, part))

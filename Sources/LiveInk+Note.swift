@@ -85,12 +85,19 @@ extension LiveInk {
     }
 
     /// Shows pin `id`'s words in the field that just came to it, and what is said goes there from now, unless
-    /// it has words already. With `keeping`, the field's own words, from by the pointer, become the pin's, unless it
-    /// has words already.
+    /// it has words already. With `keeping`, the field's own words, from by the pointer, become the pin's, after any it
+    /// has already.
     func showWords(of id: Mark.ID, in panel: LiveNotePopover, keeping: Bool = false) {
-        let pinHasWords = pins.entry(id)?.hasWords == true
-        if keeping, !pinHasWords {
-            let words = panel.content.field.stringValue
+        let pinWords = pins.entry(id)?.words ?? "", pinHasWords = pins.entry(id)?.hasWords == true
+        let words = panel.content.field.stringValue
+        let fieldHasWords = !words.allSatisfy(\.isWhitespace)
+        if keeping, pinHasWords, fieldHasWords {
+            let both = "\(pinWords) \(words)"
+            pins.type(both, on: id)
+            panel.dropWaveform()
+            panel.put(both)
+            typedOver = true
+        } else if keeping, !pinHasWords {
             if typedOver {
                 pins.type(words, on: id)
             } else {
@@ -99,7 +106,7 @@ extension LiveInk {
             }
         } else {
             panel.dropWaveform()
-            panel.put(pins.entry(id)?.words ?? "")
+            panel.put(pinWords)
             typedOver = pinHasWords
         }
         turnSpeech(to: id, at: turnedAt)
