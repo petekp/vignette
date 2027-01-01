@@ -249,6 +249,29 @@ final class LiveWindowsLiftTests: XCTestCase {
     }
 
     @MainActor
+    func testACommentOnAWindowOpenedAgainWhileItsPopoverClosesTurnsThatOneRound() throws {
+        let pin = UUID(), windows = LiveWindows(), host = titled(.normal), tracked = track(pin, on: host, in: windows)
+        defer { [tracked.overlay, host].forEach { $0.close() } }
+        XCTAssertNotEqual(tracked.frame.origin, .zero)
+        windows.show(markStyle: UITweaks().markStyle, textStyle: UITweaks().textStyle, drawingOn: [], pulsing: [])
+        let at = CGRect(x: tracked.frame.minX + 80, y: tracked.frame.minY + 60, width: 20, height: 20)
+        let place = PopoverPlace(anchor: pin, at: at, edge: .right, body: .zero, foot: .zero)
+        func comment() -> LiveNotePopover {
+            let note = LiveNotePopover(at: place)
+            windows.hang(note, place: place, takingKeys: false)
+            note.reveal()
+            return note
+        }
+        let first = comment()
+        XCTAssertTrue(first.isShown)
+        first.dismiss()
+        let again = comment()
+        XCTAssertTrue(again.hanging === first.hanging)
+        XCTAssertTrue(again.isShown)
+        again.close()
+    }
+
+    @MainActor
     private func titled(_ level: NSWindow.Level, x: CGFloat = 200) -> NSWindow {
         let window = NSWindow(contentRect: CGRect(x: x, y: 200, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

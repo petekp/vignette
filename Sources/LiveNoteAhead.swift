@@ -52,6 +52,7 @@ enum NoteAhead {
         guard let hanging = leaving, let content = hanging.content as? NoteContent, hanging.isClosing(at: place) else { return nil }
         leaving = nil
         hanging.goOn()
+        content.showsKeys(true, duration: 0)
         content.showsListening(false, duration: 0)
         return (hanging, content)
     }

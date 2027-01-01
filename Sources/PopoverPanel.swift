@@ -54,13 +54,28 @@ class PopoverPanel: NSPanel {
         body.wantsLayer = true
         body.layer?.mask = shownPart
         glass.addSubview(body)
+        glass.dragMoved = { [weak self] in self?.passDragOnClearPart() }
         glass.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         contentView = glass
+    }
+
+    /// About to give up the keys, it keeps the look it has until it has them again or is off the screen.
+    func keepLook() { if isKeyWindow { glass.staysActive = true } }
+
+    override func becomeKey() {
+        super.becomeKey()
+        glass.staysActive = false
+    }
+
+    override func orderOut(_ sender: Any?) {
+        super.orderOut(sender)
+        glass.staysActive = false
     }
 
     /// AppKit would move it back onto the screen, and so take the arrow off its marker.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
     override var canBecomeMain: Bool { false }
+    override var level: NSWindow.Level { didSet { catcher?.level = level } }
 
     func hold(_ content: NSView) {
         guard content !== held else { return }
@@ -211,8 +226,10 @@ class PopoverPanel: NSPanel {
 
     /// A view that follows a drag itself keeps its mouse-up from the monitors.
     override func sendEvent(_ event: NSEvent) {
+        let isPress = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
+        if isPress { holdsPress = true }
         super.sendEvent(event)
-        if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { passMouseOnClearPart() }
+        if isPress { passMouseOnClearPart() }
     }
 
     override func mouseEntered(with event: NSEvent) { passMouseOnClearPart() }
@@ -224,9 +241,18 @@ class PopoverPanel: NSPanel {
         undoManager?.removeAllActions()
     }
 
-    private func passMouseOnClearPart() {
-        // A drag goes on where it began.
-        guard !pointerWatch.isEmpty, NSEvent.pressedMouseButtons == 0, let drawn else { return }
+    /// The button that is down went down on it, so the drag goes on there.
+    private var holdsPress = false
+
+    /// What is dragged may have been picked up on it, and can still be dropped on what is under its clear part.
+    func passDragOnClearPart() {
+        holdsPress = false
+        passMouseOnClearPart()
+    }
+
+    func passMouseOnClearPart() {
+        if NSEvent.pressedMouseButtons == 0 { holdsPress = false }
+        guard !pointerWatch.isEmpty, !holdsPress, let drawn else { return }
         let point = pointer(), isOnPopover = frame.contains(point) && drawn.covers(point)
         let ignores = passesPresses || !isOnPopover
         if ignoresMouseEvents != ignores { ignoresMouseEvents = ignores }
@@ -236,8 +262,12 @@ class PopoverPanel: NSPanel {
 /// What a system popover is made of, cut to the comment's outline: Liquid Glass, or its material before macOS 26. Its shadow is
 /// under the glass, and its light over it.
 @MainActor
-final class PopoverGlass: NSView {
+final class PopoverGlass: DragWatchingView {
     private let shape = OutlineModel()
+    /// Keeps the look glass has in the window with the keys, once that has lost them. macOS changes the look in one frame.
+    var staysActive = false {
+        didSet { if staysActive != oldValue { shape.staysActive = staysActive } }
+    }
     private let material: NSVisualEffectView?
     let shade = GlassShadeView()
     let light: PopoverLight
@@ -304,15 +334,25 @@ private extension CGPath {
 
 private final class OutlineModel: ObservableObject {
     @Published var path = Path()
+    @Published var staysActive = false
 }
 
 private struct OutlineGlass: View {
     @ObservedObject var shape: OutlineModel
 
     var body: some View {
-        if #available(macOS 26.0, *) {
-            Color.clear.glassEffect(.regular, in: OutlineShape(path: shape.path))
-        }
+        if #available(macOS 26.0, *) { ActiveGlass(path: shape.path, staysActive: shape.staysActive) }
+    }
+}
+
+@available(macOS 26.0, *)
+private struct ActiveGlass: View {
+    let path: Path
+    let staysActive: Bool
+    @Environment(\.appearsActive) private var appearsActive
+
+    var body: some View {
+        Color.clear.glassEffect(.regular, in: OutlineShape(path: path)).environment(\.appearsActive, staysActive || appearsActive)
     }
 }
 

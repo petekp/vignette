@@ -33,12 +33,18 @@ A pin's popover in the annotator (`PinPopoverPanel`, `PinPopoverWindow`) and a l
   prompt changes, which takes about 3 ms. The field made ahead starts with the last comment's (`NoteAhead`).
 - A pin opened again while its popover is closing turns that popover round (`PinPopoverWindow.reopen`, and `NoteAhead.takenBack`
   for a live comment), so the shape goes on with the speed it has. A new one would grow beside it. Its field's Undo starts again
-  (`PopoverPanel.forgetUndo`), since its words may have been posted.
+  (`PopoverPanel.forgetUndo`), since its words may have been posted. A live comment's popover is known by its pin and its edge
+  (`HangingPopover.isClosing`): its place is in its window's coordinates, and the place it is asked for is in the screen's.
 - A live comment gives the keys back before it starts to shrink, and drops the picture that cross-fades its glass as the keys go
   (`HangingPopover.dropLook`): that picture is of the whole popover, and would stand over the smaller one.
-- The panel takes the mouse only while the pointer is on its outline (`PopoverPanel.passesPresses`), which it works out from each move
-  of the pointer and each step of its own. So a file can be dropped on the app beside it. A press that comes with no move before it, as
-  from Voice Control, lands on a clear window behind the body (`PopoverPressCatcher`), which hands it on.
+- Glass loses its bright look in one frame as its window gives up the keys. A popover that closes keeps the look until it is off the
+  screen (`PopoverPanel.keepLook`), and an ask that stays keeps it until it settles into its row.
+- The panel takes the mouse only while the pointer is on its outline (`PopoverPanel.passMouseOnClearPart`), which it works out from each
+  move of the pointer and each step of its own. So a file can be dropped on the app beside it. A clear window behind the body
+  (`PopoverPressCatcher`) gets what comes with no move before it. A press, as from Voice Control, is handed on whole once it ends,
+  since a button and a field read the rest of a press from the app's queue. A scroll is handed on too.
+- No event monitor hears a drag out of one of Vignette's own fields, such as the annotator's message field. So that clear window and the
+  panel's glass are told of each drag over them (`DragWatchingView`), and words can be dropped on a comment's field from anywhere.
 - A comment sent to a session closes at `PopoverMotion.leavingPace` from Return, and its marker leaves once `clearTime` has
   passed (`SentPinsTrip`), so the two never cross.
 - With Reduce Motion the popover only fades, whole, over 0.12 s. A popover that goes and comes back with its pin does that too.

@@ -5,8 +5,11 @@ import AppKit
 /// (`PopoverPanel.passesPresses`), and the press would go to what is under it.
 @MainActor
 final class PopoverPressCatcher: NSPanel {
-    private static let handedOn: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown, .rightMouseDragged,
-                                                         .rightMouseUp, .otherMouseDown, .otherMouseDragged, .otherMouseUp]
+    private static let pressed: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+    private static let dragged: NSEvent.EventTypeMask = [.leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+    private static let released: NSEvent.EventTypeMask = [.leftMouseUp, .rightMouseUp, .otherMouseUp]
+    /// The press so far. A button and a field read the rest of a press from the app's queue, so they get all of it at once.
+    private var press: [NSEvent] = []
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -19,6 +22,10 @@ final class PopoverPressCatcher: NSPanel {
         // Once this has been set, the window takes presses on its clear pixels too.
         ignoresMouseEvents = false
         setAccessibilityElement(false)
+        let view = DragWatchingView()
+        view.dragMoved = { [weak self] in self?.popover?.passDragOnClearPart() }
+        view.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        contentView = view
     }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
@@ -40,12 +47,55 @@ final class PopoverPressCatcher: NSPanel {
         orderOut(nil)
     }
 
+    override func mouseEntered(with event: NSEvent) { popover?.passMouseOnClearPart() }
+    override func mouseMoved(with event: NSEvent) { popover?.passMouseOnClearPart() }
+
+    private var popover: PopoverPanel? { parent as? PopoverPanel }
+
     override func sendEvent(_ event: NSEvent) {
-        guard let popover = parent as? PopoverPanel, Self.handedOn.contains(.init(type: event.type)) else { return super.sendEvent(event) }
+        let kind = NSEvent.EventTypeMask(type: event.type), isReleased = Self.released.contains(kind)
+        guard isReleased || Self.pressed.union(Self.dragged).contains(kind) else { return super.sendEvent(event) }
+        if let handed = event.handed(to: popover) { press.append(handed) }
+        guard isReleased else { return }
+        // Each goes in front of the last, and all of them in front of what is typed next.
+        press.reversed().forEach { NSApp.postEvent($0, atStart: true) }
+        press = []
+        popover?.passMouseOnClearPart()
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard let popover else { return }
         let point = popover.convertPoint(fromScreen: convertPoint(toScreen: event.locationInWindow))
-        guard let handed = NSEvent.mouseEvent(with: event.type, location: point, modifierFlags: event.modifierFlags, timestamp: event.timestamp,
-                                              windowNumber: popover.windowNumber, context: nil, eventNumber: event.eventNumber,
-                                              clickCount: event.clickCount, pressure: event.pressure) else { return }
-        NSApp.postEvent(handed, atStart: true)
+        popover.contentView?.hitTest(point)?.scrollWheel(with: event)
+    }
+}
+
+/// Says when words or a file are dragged over it, and takes nothing. No event monitor hears a drag out of one of Vignette's own fields.
+@MainActor
+class DragWatchingView: NSView {
+    var dragMoved: () -> Void = {}
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        registerForDraggedTypes([.string, .rtf, .html, .URL, .fileURL])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        dragMoved()
+        return []
+    }
+}
+
+private extension NSEvent {
+    /// The same press in `other`, at the same place on the screen.
+    func handed(to other: NSWindow?) -> NSEvent? {
+        guard let window, let other else { return nil }
+        return NSEvent.mouseEvent(with: type, location: other.convertPoint(fromScreen: window.convertPoint(toScreen: locationInWindow)),
+                                  modifierFlags: modifierFlags, timestamp: timestamp, windowNumber: other.windowNumber, context: nil,
+                                  eventNumber: eventNumber, clickCount: clickCount, pressure: pressure)
     }
 }

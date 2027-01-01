@@ -170,10 +170,11 @@ final class HangingPopover {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MainActor.assumeIsolated(leave) }
     }
 
-    /// It is shrinking back into the mark it hangs from at `place`, and in full sight, so it can go on where it is instead (`goOn`).
+    /// It is shrinking back into the mark `place` names, on the same edge and in full sight, so it can go on where it is instead
+    /// (`goOn`). Its own place is in its window's coordinates, and `place` is not.
     func isClosing(at place: PopoverPlace) -> Bool {
-        let isInSight = isShown && !isHidden && alpha == 1
-        return stopped && isInSight && motion.isMoving && !motion.isOpen && from?.anchor != nil && from?.at == place.at && edge == place.edge
+        let isInSight = isShown && !isHidden && alpha == 1, isSameMark = from?.anchor != nil && from?.anchor == place.anchor
+        return stopped && isInSight && motion.isMoving && !motion.isOpen && isSameMark && edge == place.edge
     }
 
     /// It stays after all. `open` turns it round from the shape and the speed it has.

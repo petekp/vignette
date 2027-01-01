@@ -41,7 +41,7 @@ away, was not typing.
   side away. Checked by: `EditorPinPopoverTests` for the step that changes sides.
 - The panel takes no press while away or closing (`PinPopoverPanel.sendEvent`). Checked by: nothing.
 - While shown, the panel ignores the mouse (`ignoresMouseEvents`) exactly while the pointer is on its clear part, save during a
-  drag. Set either way, that flag overrides the pixels (`docs/adr/0012-presses-follow-the-pixels.md`), so `Drawn.covers` decides,
+  drag that began on it. Set either way, that flag overrides the pixels (`docs/adr/0012-presses-follow-the-pixels.md`), so `Drawn.covers` decides,
   not the pixels. Checked by: `PinPopoverTests`. It stays set once the popover closes for good.
 - `keyWatch` is set only while away. Checked by: nothing.
 

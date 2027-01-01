@@ -260,7 +260,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         voice?.yield()
         content.field.isEditable = false
         content.field.isSelectable = false
-        hanging.coversLightGlass = true
+        hanging.panel.keepLook()
         letGoOfKeys()
         settledAt = CACurrentMediaTime() + settleDelay + Self.settleDuration * Settings.shared.motionScale
         guard settleDelay > 0 else { return settle() }
@@ -274,6 +274,8 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
     /// Settles into the look of the conversation's row, with the thinking light round the rim.
     private func settle() {
         content.settle(duration: Self.settleDuration * Settings.shared.motionScale)
+        hanging.panel.glass.staysActive = false
+        hanging.coversLightGlass = true
         placeLight()
         content.light.think(true)
     }
@@ -318,6 +320,7 @@ final class LiveNotePopover: NSObject, NSTextFieldDelegate, LiveComposingField {
         dropVoice()
         stopWatching()
         hanging.stop()
+        hanging.panel.keepLook()
         letGoOfKeys()
         hanging.close(after: delay, pace: pace, then: gone)
     }

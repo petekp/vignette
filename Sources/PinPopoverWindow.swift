@@ -93,6 +93,7 @@ final class PinPopoverWindow {
     /// `gone` runs once it is off the screen, unless it is opened again first.
     func close(gone: @escaping () -> Void = {}) {
         guard isOpen else { return gone() }
+        panel.keepLook()
         giveKeysBack()
         leaving = drawnPlace
         closedTip = leaving.flatMap(onScreen)?.tip

@@ -8,7 +8,8 @@ struct PopoverEdgeFade {
     private static let deepest: CGFloat = 20
     /// Nothing is drawn in the corners of the box the content fills: what is nearest to them, a picture or a button, is round.
     private static let roundness: CGFloat = 12
-    /// How near the outline comes to the content before that starts to fade, and how fast the fade deepens from there.
+    /// How near the outline comes to the content before that starts to fade, or as near as it is at rest, and how fast the fade
+    /// deepens from there.
     private static let starts: CGFloat = 1
     private static let deepens: CGFloat = 9
 
@@ -20,7 +21,8 @@ struct PopoverEdgeFade {
     /// all of it can be whole.
     init?(_ path: CGPath, of outline: PopoverOutline, margin: CGFloat) {
         let content = outline.bodyInFrame.insetBy(dx: margin, dy: margin), points = path.points(every: Self.step)
-        let depth = min((Self.starts - Self.room(points, around: content)) * Self.deepens, Self.deepest)
+        let starts = min(Self.room(outline.path().points(every: Self.step), around: content), Self.starts)
+        let depth = min((starts - Self.room(points, around: content)) * Self.deepens, Self.deepest)
         guard depth > 0.3 else { return nil }
         self.init(depth: depth, middle: Self.path(points, drawnInBy: depth / 2))
     }
