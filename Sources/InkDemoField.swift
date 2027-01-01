@@ -146,7 +146,7 @@ final class InkDemoField {
         if state.words != shownWords {
             shownWords = state.words
             words.string = state.words.isEmpty ? NoteContent.sendPlaceholder : state.words
-            words.foregroundColor = (state.words.isEmpty ? NSColor.placeholderTextColor : NoteLayout.wordsColor).resolved(dark: dark)
+            words.foregroundColor = (state.words.isEmpty ? MessageTextField.placeholderColor : NoteLayout.wordsColor).resolved(dark: dark)
             caret.frame.origin.x = Self.inset + (state.words.isEmpty ? 0 : Self.wordsWidth(of: state.words) + 0.5)
         }
         let blinkOn = (state.time * Self.caretBlink).truncatingRemainder(dividingBy: 1) < 0.5
@@ -177,7 +177,7 @@ final class InkDemoField {
         body.fillColor = GlassShade.over(glass, strength: strength, dark: dark).cgColor
         body.strokeColor = dark ? CGColor(gray: 1, alpha: 0.16) : CGColor(gray: 0, alpha: 0.18)
         body.shadowColor = CGColor(gray: 0, alpha: 0.3)
-        returnKey.foregroundColor = NSColor.secondaryLabelColor.resolved(dark: dark)
+        returnKey.foregroundColor = NoteLayout.quietColor.resolved(dark: dark)
     }
 
     private static func wordsWidth(of words: String) -> CGFloat {

@@ -15,8 +15,8 @@ struct MessageTextField: View {
 
     private static let edits = NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)
 
-    /// Clearly lighter than typed words, and 5:1 or better on the fields.
-    static func placeholderColor(dark: Bool) -> Color { dark ? .white.opacity(0.6) : .black.opacity(0.67) }
+    /// Clearly lighter than typed words. Every field for a message or a comment takes it.
+    static let placeholderColor = NSColor.ink(dark: 0.6, light: 0.67)
 
     var body: some View {
         let showsPlaceholder = text.isEmpty && !(focused && isComposing)
@@ -28,7 +28,7 @@ struct MessageTextField: View {
             .animation(Anim.spring(Settings.shared.data.ui.agentTitleFade * Settings.shared.fadeScale), value: leaves)
             .overlay(alignment: .topLeading) {
                 if showsPlaceholder {
-                    Text(placeholder).font(font).foregroundStyle(Self.placeholderColor(dark: colorScheme == .dark))
+                    Text(placeholder).font(font).foregroundStyle(Color(cgColor: Self.placeholderColor.resolved(dark: colorScheme == .dark)))
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }

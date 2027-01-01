@@ -31,16 +31,8 @@ final class SessionControlFace: NSView {
             }
         }
 
-        private static let name = (rest: ink(dark: 0.8, light: 0.75), lit: ink(dark: 1, light: 0.95))
-        private static let chevron = (rest: ink(dark: 0.62, light: 0.56), lit: ink(dark: 0.95, light: 0.85))
-
-        /// White over a dark appearance and black over a light one.
-        private static func ink(dark: CGFloat, light: CGFloat) -> NSColor {
-            NSColor(name: nil) { appearance in
-                let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                return isDark ? NSColor(white: 1, alpha: dark) : NSColor(white: 0, alpha: light)
-            }
-        }
+        private static let name = (rest: NSColor.ink(dark: 0.8, light: 0.75), lit: NSColor.ink(dark: 1, light: 0.95))
+        private static let chevron = (rest: NSColor.ink(dark: 0.62, light: 0.56), lit: NSColor.ink(dark: 0.95, light: 0.85))
     }
 
     static let pressedScale: CGFloat = 0.95

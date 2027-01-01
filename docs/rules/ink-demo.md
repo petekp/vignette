@@ -177,7 +177,7 @@ time (`InkDemoScript.Reach`, `drag`, `keystrokes`, `chordKeys`), so every loop i
 - The field is drawn for the demo (`InkDemoField`). Its outline, its motion and the soft edge its words come in behind are live
   ink's own (`PopoverOutline`, `PopoverMotion.shares`, `PopoverEdgeFade`), at the demo's size. The demo's field is 150 points wide, half `NoteLayout.width`, with words of
   10.5 points. It has one row, the words with Return beside them, and no target, since the comments
-  go nowhere. It takes its placeholder (`NoteContent.sendPlaceholder`) and its words' colour (`NoteLayout.wordsColor`) from live ink.
+  go nowhere. It takes its placeholder (`NoteContent.sendPlaceholder`) and its colours (`NoteLayout`, `MessageTextField.placeholderColor`) from live ink.
   It closes at Return, as a comment sent to a session does. Change those in live ink,
   and the demo follows.
 - The field hangs from its pin as live ink's field does (`LiveAnswerLayout.fieldHang`): beside the

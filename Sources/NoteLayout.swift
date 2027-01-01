@@ -14,7 +14,9 @@ enum NoteLayout {
     static let fieldTextInset: CGFloat = 2
     static var font: NSFont { .systemFont(ofSize: NSFont.systemFontSize) }
     /// Full white or black, as a system popover blends its words. `labelColor` is 85 % of that.
-    static let wordsColor = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white : .black }
+    static let wordsColor = NSColor.ink(dark: 1, light: 1)
+    /// The quieter words on the same glass: the ↩, the target's name once the note is sent, and the reply's row and question.
+    static let quietColor = NSColor.ink(dark: 0.65, light: 0.67)
     static var lineHeight: CGFloat { ceil(font.ascender - font.descender + font.leading) }
     static var wordsWidth: CGFloat { width - inset * 2 }
     static var fieldWidth: CGFloat { wordsWidth + fieldTextInset * 2 }
@@ -63,5 +65,15 @@ enum NoteLayout {
     /// words a couple of points in from each side.
     static func labelWidth(_ title: String) -> CGFloat {
         min(ceil((title as NSString).size(withAttributes: [.font: labelFont]).width) + 4, longestLabel)
+    }
+}
+
+extension NSColor {
+    /// White over a dark appearance and black over a light one, each at its strength.
+    static func ink(dark: CGFloat, light: CGFloat) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return isDark ? NSColor(white: 1, alpha: dark) : NSColor(white: 0, alpha: light)
+        }
     }
 }

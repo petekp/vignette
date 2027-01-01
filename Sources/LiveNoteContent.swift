@@ -25,7 +25,7 @@ final class NoteContent: NSView {
         super.init(frame: CGRect(origin: .zero, size: NoteLayout.size(lines: 1)))
         NoteLayout.configure(field)
         key.font = NoteLayout.labelFont
-        key.textColor = .secondaryLabelColor
+        key.textColor = NoteLayout.quietColor
         wordKey()
         field.setAccessibilityLabel("Note")
         key.setAccessibilityElement(false)
@@ -83,7 +83,7 @@ final class NoteContent: NSView {
     @discardableResult func layOut(over duration: TimeInterval = 0) -> CGSize {
         let typed = field.currentEditor()?.string ?? field.stringValue
         // Empty, the field shows its prompt, which can say why an agent cannot answer in two lines.
-        let words = voiceHeight ?? NoteLayout.wordsHeight(typed.isEmpty ? field.placeholderString ?? "" : typed)
+        let words = voiceHeight ?? NoteLayout.wordsHeight(typed.isEmpty ? prompt ?? "" : typed)
         field.frame = NoteLayout.fieldFrame(height: words)
         voiceView.frame = wordsFrame
         let rowY = NoteLayout.top + words + NoteLayout.belowWords
@@ -163,10 +163,20 @@ extension NoteContent {
         var target: String
     }
     var start: Start {
-        get { Start(prompt: field.placeholderString, logo: session.logo, target: session.title) }
+        get { Start(prompt: prompt, logo: session.logo, target: session.title) }
         set {
-            field.placeholderString = newValue.prompt
+            prompt = newValue.prompt
             session.show(logo: newValue.logo, title: newValue.target)
+        }
+    }
+
+    /// What the empty field says.
+    private var prompt: String? {
+        get { field.placeholderAttributedString?.string }
+        set {
+            field.placeholderAttributedString = newValue.map {
+                NSAttributedString(string: $0, attributes: [.font: NoteLayout.font, .foregroundColor: MessageTextField.placeholderColor])
+            }
         }
     }
 
@@ -187,7 +197,7 @@ extension NoteContent {
 
     /// Shows `text` as the empty field's prompt, cross-fading from the one before when `fading`.
     func showPrompt(_ text: String, fading: Bool) {
-        guard field.placeholderString != text else { return }
+        guard prompt != text else { return }
         let duration = Self.promptFade * Settings.shared.motionScale
         if fading, duration > 0 {
             let fade = CATransition()
@@ -196,7 +206,7 @@ extension NoteContent {
             field.wantsLayer = true
             field.layer?.add(fade, forKey: "prompt")
         }
-        field.placeholderString = text
+        prompt = text
     }
 
     private static let promptFade: TimeInterval = 0.2

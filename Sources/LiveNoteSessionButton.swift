@@ -142,6 +142,6 @@ private final class SessionLabel: NSView {
             fade.duration = duration
             name.layer?.add(fade, forKey: "settle")
         }
-        name.textColor = .secondaryLabelColor
+        name.textColor = NoteLayout.quietColor
     }
 }
