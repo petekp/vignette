@@ -59,19 +59,6 @@ class PopoverPanel: NSPanel {
         contentView = glass
     }
 
-    /// About to give up the keys, it keeps the look it has until it has them again or is off the screen.
-    func keepLook() { if isKeyWindow { glass.staysActive = true } }
-
-    override func becomeKey() {
-        super.becomeKey()
-        glass.staysActive = false
-    }
-
-    override func orderOut(_ sender: Any?) {
-        super.orderOut(sender)
-        glass.staysActive = false
-    }
-
     /// AppKit would move it back onto the screen, and so take the arrow off its marker.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
     override var canBecomeMain: Bool { false }
@@ -264,10 +251,6 @@ class PopoverPanel: NSPanel {
 @MainActor
 final class PopoverGlass: DragWatchingView {
     private let shape = OutlineModel()
-    /// Keeps the look glass has in the window with the keys, once that has lost them. macOS changes the look in one frame.
-    var staysActive = false {
-        didSet { if staysActive != oldValue { shape.staysActive = staysActive } }
-    }
     private let material: NSVisualEffectView?
     let shade = GlassShadeView()
     let light: PopoverLight
@@ -334,25 +317,15 @@ private extension CGPath {
 
 private final class OutlineModel: ObservableObject {
     @Published var path = Path()
-    @Published var staysActive = false
 }
 
 private struct OutlineGlass: View {
     @ObservedObject var shape: OutlineModel
 
     var body: some View {
-        if #available(macOS 26.0, *) { ActiveGlass(path: shape.path, staysActive: shape.staysActive) }
-    }
-}
-
-@available(macOS 26.0, *)
-private struct ActiveGlass: View {
-    let path: Path
-    let staysActive: Bool
-    @Environment(\.appearsActive) private var appearsActive
-
-    var body: some View {
-        Color.clear.glassEffect(.regular, in: OutlineShape(path: path)).environment(\.appearsActive, staysActive || appearsActive)
+        if #available(macOS 26.0, *) {
+            Color.clear.glassEffect(.regular, in: OutlineShape(path: shape.path))
+        }
     }
 }
 

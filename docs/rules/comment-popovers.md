@@ -37,8 +37,9 @@ A pin's popover in the annotator (`PinPopoverPanel`, `PinPopoverWindow`) and a l
   (`HangingPopover.isClosing`): its place is in its window's coordinates, and the place it is asked for is in the screen's.
 - A live comment gives the keys back before it starts to shrink, and drops the picture that cross-fades its glass as the keys go
   (`HangingPopover.dropLook`): that picture is of the whole popover, and would stand over the smaller one.
-- Glass loses its bright look in one frame as its window gives up the keys. A popover that closes keeps the look until it is off the
-  screen (`PopoverPanel.keepLook`), and an ask that stays keeps it until it settles into its row.
+- Glass turns flatter in one frame as its window gives up the keys, which shows most in light appearance. SwiftUI's `appearsActive` and
+  `controlActiveState`, and a panel that answers `isKeyWindow` with true, change nothing about it. So a popover that closes takes that
+  step before its first move. An ask that stays cross-fades over it (`HangingPopover.fadeLook`).
 - The panel takes the mouse only while the pointer is on its outline (`PopoverPanel.passMouseOnClearPart`), which it works out from each
   move of the pointer and each step of its own. So a file can be dropped on the app beside it. A clear window behind the body
   (`PopoverPressCatcher`) gets what comes with no move before it. A press, as from Voice Control, is handed on whole once it ends,
