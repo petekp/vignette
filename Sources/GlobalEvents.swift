@@ -31,6 +31,8 @@ final class GlobalEvents {
     private var changingEvents: NSEvent.EventTypeMask = []
 
     private init() {
+        // macOS gives a monitor made before the app its window server connection, and closes it, windows and all, with the monitor.
+        _ = NSApplication.shared
         standing = monitor(Self.alwaysHeard)
     }
 

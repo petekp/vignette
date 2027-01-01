@@ -14,6 +14,10 @@
   for presses, releases and modifier keys is always on: a lost release would leave a key or a button held. The other
   hears whatever else is wanted now, and is made again when that changes. Pointer moves are not in the first, since
   hearing every move in every app took about 5 % of a core with nothing of Vignette on the screen.
+- `GlobalEvents` makes the `NSApplication` before its first monitor. A monitor made earlier gets the connection to the
+  window server that the app's windows then use, and macOS closes that connection when the monitor is removed: the
+  window list no longer knows the windows. Measured on macOS 27.2 with a program of AppKit alone. The app always has
+  its `NSApplication` by then, but a unit test may not.
 - `KeyMonitors.remakeAll()` makes both monitors and the live ink chord's event tap again. It runs when Accessibility
   is granted while something waits for it, and each new `KeyMonitors` makes both monitors again. Where the permission
   is optional, from macOS 27.3, nothing waits for it, and it runs whenever the permission is given, taken away, or
