@@ -20,6 +20,8 @@ final class MenuBarIntro {
     /// frame, with corners measured at about 5 pt on macOS 15.
     static let highlightRadius: CGFloat = 5
 
+    /// The part of the button around the icon, without the number beside it.
+    var iconArea: (NSStatusBarButton) -> NSRect = { $0.bounds }
     private var flight: NSPanel?
     private var popover: NSPopover?
     private var monitors: [Any] = []
@@ -87,7 +89,8 @@ final class MenuBarIntro {
         panel.contentView = host
 
         let start = window.frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
-        let end = iconWindow.convertToScreen(button.convert(button.bounds, to: nil)).offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
+        let icon = iconArea(button)
+        let end = iconWindow.convertToScreen(button.convert(icon, to: nil)).offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
         let layer = Self.cardLayer(picture, frame: start, scale: window.backingScaleFactor, appearance: window.effectiveAppearance)
         let strength = Settings.shared.motionUI.introFunnel
         let clock = FunnelClock()
@@ -143,7 +146,7 @@ final class MenuBarIntro {
             let firstRow = path.arrival * (1 - 0.6 * strength)
             Self.glow(behind: button, from: flat != nil ? end.width : path.width(at: path.handover),
                       at: begin + (flat != nil ? firstRow : path.handover), arrival: begin + path.arrival, motion: motion)
-            Self.pop(button, at: begin + path.arrival, motion: motion)
+            Self.pop(button, about: icon, at: begin + path.arrival, motion: motion)
         }
     }
 
@@ -190,7 +193,7 @@ final class MenuBarIntro {
         popover.behavior = .applicationDefined
         popover.animates = Settings.shared.motionScale > 0
         popover.contentViewController = NSHostingController(rootView: MenuBarIntroNote(title: title, note: note))
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.show(relativeTo: iconArea(button), of: button, preferredEdge: .minY)
         if let content = popover.contentViewController?.view { GlassShadeView.shade(popoverOf: content)?.lightCover = GlassShade.lightCover }
         self.popover = popover
         let close: () -> Void = { [weak self] in MainActor.assumeIsolated { self?.dismiss() } }

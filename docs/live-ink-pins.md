@@ -60,10 +60,16 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   cannot be seen (`LiveInk+WaitingComments.swift`, `LiveWindows.whyHidden`). The number changes where `followPinsInSight` finds the pins away
   changed, so it is the count Return passes over. A pin without words is listed by its window's title.
 - Choosing one brings its window forward (`LiveWindows.bringForward`), and the field opens on it once it is in sight and its app has the keys, or
-  0.6 s after it is in sight (`openComingComment`). None of it sends, deletes or changes a pin:
+  0.6 s after it is in sight (`openComingComment`). None of it sends or deletes a pin or changes its words:
+  - A pin past its window's edge or the screen's then goes the least way into the part of its window that shows (`bringPastEdge`). Only
+    choosing it does this. It is no step of Undo, which would put the pin out of sight again.
+  - A pin on no window is on another Space. When macOS has not gone there within 0.7 s, the pin comes to the Space the person is on.
+  - A panel over every app's windows, which the pin's window cannot rise over, does not keep the field closed (`coveredByWindows`).
+  - While the stack or the annotator is up, no window is asked forward. They have 1 s to close, since the press on the menu bar closes them.
   - Words still coming from speech go first, since they can send every pin in sight.
-  - The field stays closed when the pin is not in sight within 5 s, as when it is past its window's or the screen's edge. It stays closed too when the
-    field went to another pin meanwhile, another app came forward, a hold began, or a field by the pointer has words, which no pin would keep.
+  - The field stays closed when the pin is not in sight within 3 s, when the stack or the annotator stays up, when another app came forward, and
+    when a field by the pointer has words, which no pin would keep. A notice by the pointer then says why (`leaveComing`). It needs none when the
+    field went to another pin meanwhile, a hold began or the pin is gone.
   - Without the whole Accessibility permission macOS lets Vignette bring an app forward and not choose among its windows. So a window under
     another window of its own app stays there, and its pin waits on.
 - Stopping an ask, with Esc or its ×, gives its pins back with their words, and the field opens on the newest

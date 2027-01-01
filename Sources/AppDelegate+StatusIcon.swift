@@ -29,6 +29,7 @@ extension AppDelegate {
         statusItem = item
         statusCount.show(0, on: item)
         statusCount.icon = image
+        menuBarIntro.iconArea = { [statusCount] in statusCount.iconArea(in: $0) }
     }
 
     /// The hole is half a point smaller than the dot it frames, so the two overlap and no background

@@ -30,6 +30,20 @@ extension LiveWindows {
         return window.overlay.marks.put(mark, look: look, noteBehind: behind, markStyle: markStyle)
     }
 
+    var stateJSON: [[String: Any]] {
+        windows.values.sorted { $0.id < $1.id }.map { window in
+            [
+                "id": Int(window.id),
+                "app": window.app ?? NSNull(),
+                "frame": [window.frame.minX, window.frame.minY, window.frame.width, window.frame.height].map { Int($0.rounded()) },
+                "onScreen": window.onScreen,
+                "overlay": StateReport.topLeft(window.overlay.frame, primaryHeight: StateReport.primaryHeight),
+                "reorders": window.reorders,
+                "marks": window.pins.count,
+            ]
+        }
+    }
+
     /// Has the overlay cover `reach`, in points from the window's top left, so that it keeps its frame while pin `id` moves in
     /// there. With nil it covers the pin where it is.
     func makeRoom(for id: Mark.ID, reach: CGRect?) {

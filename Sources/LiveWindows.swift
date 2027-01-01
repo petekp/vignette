@@ -21,6 +21,11 @@ final class LiveWindows {
     var noteMovedAt: CFTimeInterval = 0
     /// The unsent pins on windows on the screen that the person cannot see, at the last look (`lookForCovered`).
     var covered: Set<Mark.ID> = []
+    /// Those of them that ordinary windows alone would hide, or the screens' edges. A panel over every app's windows hides
+    /// the rest, which the person may see through.
+    var coveredByWindows: Set<Mark.ID> = []
+    /// Where the window list comes from.
+    var reader = WindowReader()
     var lastCoverLook: CFTimeInterval = 0
     /// The rect a mark draws in, its stroke, edge and shadows included, in the mark's own coordinates.
     var drawnExtent: ((Mark) -> CGRect?)?
@@ -246,20 +251,6 @@ final class LiveWindows {
             window.overlay.marks.show(window.pins.map(\.mark), markStyle: markStyle, textStyle: textStyle,
                                       drawingOn: drawingOn, heldBack: heldBack, pulsing: pulsing, failed: failed, finishing: finishing, overDark: overDark)
             fadeOutUndrawn(window)
-        }
-    }
-
-    var stateJSON: [[String: Any]] {
-        windows.values.sorted { $0.id < $1.id }.map { window in
-            [
-                "id": Int(window.id),
-                "app": window.app ?? NSNull(),
-                "frame": [window.frame.minX, window.frame.minY, window.frame.width, window.frame.height].map { Int($0.rounded()) },
-                "onScreen": window.onScreen,
-                "overlay": StateReport.topLeft(window.overlay.frame, primaryHeight: StateReport.primaryHeight),
-                "reorders": window.reorders,
-                "marks": window.pins.count,
-            ]
         }
     }
 

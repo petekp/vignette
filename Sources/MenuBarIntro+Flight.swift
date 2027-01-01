@@ -171,14 +171,14 @@ extension MenuBarIntro {
 
     /// The icon is hit: it starts growing at once, peaks about a third larger and settles with a
     /// small bounce. The motion is a spring's answer to a push rather than to a jump in size.
-    static func pop(_ button: NSStatusBarButton, at time: CFTimeInterval, motion: Double) {
+    static func pop(_ button: NSStatusBarButton, about icon: NSRect, at time: CFTimeInterval, motion: Double) {
         button.wantsLayer = true
         guard let layer = button.layer else { return }
         let spring = Spring(duration: 0.45 * motion, bounce: 0.45)
         let total = spring.settlingDuration, steps = 60
         let samples = (0...steps).map { spring.value(target: 0.0, initialVelocity: 1.0, time: total * Double($0) / Double(steps)) }
         let peak = samples.max() ?? 1
-        let center = CGPoint(x: button.bounds.midX, y: button.bounds.midY)
+        let center = CGPoint(x: icon.midX, y: icon.midY)
         let values = samples.map { NSValue(caTransform3D: CATransform3D.scale(1 + 0.3 * $0 / peak, about: center)) }
         let times = (0...steps).map { time + total * Double($0) / Double(steps) }
         layer.add(keyframes("transform", values, at: times, from: 0, on: layer), forKey: "pop")

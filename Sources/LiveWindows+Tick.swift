@@ -196,7 +196,7 @@ extension LiveWindows {
     /// The windows on the screen. A tick reads them once, and again after it ordered an overlay (`orderChanged`).
     func windowList() -> [[String: Any]] {
         if let tickList { return tickList }
-        let list = WindowList.onScreen()
+        let list = reader.onScreen()
         if isTicking { tickList = list }
         return list
     }
@@ -238,7 +238,7 @@ extension LiveWindows {
         let shown = windowList().filter { WindowList.id($0).map { windows[$0] != nil } == true }
         let away = Set(windows.keys).subtracting(shown.compactMap(WindowList.id))
         var seen = Set<CGWindowID>()
-        for info in shown + WindowList.describe(Array(away)) {
+        for info in shown + reader.describe(Array(away)) {
             guard let id = WindowList.id(info), let window = windows[id] else { continue }
             seen.insert(id)
             update(window, info: info, now: now)
@@ -247,6 +247,7 @@ extension LiveWindows {
         for window in closed {
             windows[window.id] = nil
             covered.subtract(window.pins.map(\.mark.id))
+            coveredByWindows.subtract(window.pins.map(\.mark.id))
             Log.write("[live-ink] window=\(window.id) closed marks=\(window.pins.count)")
         }
         let gone = closed.flatMap { window in

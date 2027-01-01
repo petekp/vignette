@@ -1,6 +1,12 @@
 import CoreGraphics
 import Foundation
 
+/// What live ink reads the window list with.
+struct WindowReader {
+    var onScreen: () -> [[String: Any]] = WindowList.onScreen
+    var describe: ([CGWindowID]) -> [[String: Any]] = WindowList.describe
+}
+
 /// The window list, and what its entries say.
 enum WindowList {
     /// The entries of the windows on the screen, front to back, without the desktop's.

@@ -13,31 +13,54 @@ extension LiveWindows {
     func lookForCovered() {
         lastCoverLook = CACurrentMediaTime()
         let ids = drafts?() ?? []
-        guard !ids.isEmpty else { return covered = [] }
+        guard !ids.isEmpty else { return (covered, coveredByWindows) = ([], []) }
         let style = Settings.shared.data.ui.markStyle.pin
         let list = windowList()
-        covered = windows.values.reduce(into: []) { covered, window in
+        let screens = StateReport.screenFrames
+        (covered, coveredByWindows) = ([], [])
+        for window in windows.values where window.onScreen {
             let pins = window.pins.filter { ids.contains($0.mark.id) }
-            guard window.onScreen, !pins.isEmpty else { return }
-            let covers = Self.hiding(in: windowsOver(window, in: list), screens: StateReport.screenFrames).map(\.frame) + window.overlay.cuts
+            guard !pins.isEmpty else { continue }
+            let covers = Self.hiding(in: windowsOver(window, in: list), screens: screens)
+            let ordinary = covers.filter { $0.level == 0 }.map(\.target.frame) + window.overlay.cuts
             for pin in pins {
-                guard let live = pin.mark.livePin else { continue }
-                let parts = Self.parts(of: live, style).map { $0.offsetBy(dx: window.frame.minX, dy: window.frame.minY) }
-                if !parts.contains(where: { Self.isSeen($0, past: covers, on: StateReport.screenFrames) }) { covered.insert(pin.mark.id) }
+                guard let parts = Self.parts(of: pin, on: window, style),
+                      !parts.contains(where: { Self.isSeen($0, past: covers.map(\.target.frame) + window.overlay.cuts, on: screens) }) else { continue }
+                covered.insert(pin.mark.id)
+                if !parts.contains(where: { Self.isSeen($0, past: ordinary, on: screens) }) { coveredByWindows.insert(pin.mark.id) }
             }
         }
     }
 
-    /// Why a mark out of sight cannot be seen, in words, when its window is on the screen.
-    func whyHidden(_ id: Mark.ID) -> String? {
-        guard let window = tracked(under: id), window.onScreen, let placed = window.pins.first(where: { $0.mark.id == id }) else { return nil }
-        guard !placed.outside else { return "past the window's edge" }
-        guard covered.contains(id), let pin = placed.mark.livePin else { return nil }
-        let parts = Self.parts(of: pin, Settings.shared.data.ui.markStyle.pin).map { $0.offsetBy(dx: window.frame.minX, dy: window.frame.minY) }
-        let front = Self.hiding(in: windowsOver(window, in: windowList()), screens: StateReport.screenFrames)
+    enum Edge { case window, screen }
+
+    /// The edge a mark on a window on the screen is past, whatever is in front of it.
+    func edgePast(_ id: Mark.ID) -> Edge? {
+        guard let window = tracked(under: id), window.onScreen, let pin = window.pins.first(where: { $0.mark.id == id }) else { return nil }
+        guard !pin.outside else { return .window }
+        guard let parts = Self.parts(of: pin, on: window, Settings.shared.data.ui.markStyle.pin) else { return nil }
+        return parts.contains { Self.isSeen($0, past: [], on: StateReport.screenFrames) } ? nil : .screen
+    }
+
+    /// Why a mark out of sight cannot be seen, in words, when its window is on the screen. `list` is the window list.
+    func whyHidden(_ id: Mark.ID, in list: [[String: Any]]) -> String? {
+        switch edgePast(id) {
+        case .window: return "past the window's edge"
+        case .screen: return "past the screen's edge"
+        case nil: break
+        }
+        guard covered.contains(id), let window = tracked(under: id), let pin = window.pins.first(where: { $0.mark.id == id }),
+              let parts = Self.parts(of: pin, on: window, Settings.shared.data.ui.markStyle.pin) else { return nil }
+        let front = Self.hiding(in: windowsOver(window, in: list), screens: StateReport.screenFrames).map(\.target)
             .first { target in parts.contains { $0.intersects(target.frame) } }
-        guard let front else { return "past the screen's edge" }
-        return front.pid == window.pid ? "behind another window" : front.app.map { "behind \($0)" }
+        // Its app's own sheets and lists are under the overlay, which has them cut out.
+        guard let front, front.pid != window.pid else { return "behind another window" }
+        return front.app.map { "behind \($0)" }
+    }
+
+    /// `parts(of:_:)` in global top-left points.
+    private static func parts(of pin: Placed, on window: Tracked, _ style: PinStyle) -> [CGRect]? {
+        pin.mark.livePin.map { parts(of: $0, style).map { $0.offsetBy(dx: window.frame.minX, dy: window.frame.minY) } }
     }
 
     /// Whether `pin`, which went, would show if it came back now on `window`, its own. With that closed, it comes back on the screen.
@@ -59,18 +82,19 @@ extension LiveWindows {
         return window.lift == nil ? WindowList.above(CGWindowID(window.overlay.windowNumber), in: above) : above
     }
 
-    private static func hiding(in windows: [[String: Any]], screens: [CGRect]) -> [Target] {
+    private static func hiding(in windows: [[String: Any]], screens: [CGRect]) -> [(target: Target, level: Int)] {
         hiding(in: windows, own: ProcessInfo.processInfo.processIdentifier,
                ownTitled: Set(titledWindows().map { CGWindowID($0.windowNumber) }), screens: screens)
     }
 
     /// Those of `windows` that hide what is behind them. A panel over the ordinary windows that fills a screen is
     /// taken for a clear one, as a screen tool's is.
-    nonisolated static func hiding(in windows: [[String: Any]], own: pid_t, ownTitled: Set<CGWindowID> = [], screens: [CGRect]) -> [Target] {
+    nonisolated static func hiding(in windows: [[String: Any]], own: pid_t, ownTitled: Set<CGWindowID> = [],
+                                   screens: [CGRect]) -> [(target: Target, level: Int)] {
         windows.compactMap { info in
             guard let (target, level) = covering(info, own: own, ownTitled: ownTitled) else { return nil }
             let isClearPanel = level > 0 && screens.contains(where: target.frame.contains)
-            return isClearPanel ? nil : target
+            return isClearPanel ? nil : (target, level)
         }
     }
 
