@@ -13,8 +13,8 @@ final class DecisionRailPanel {
     /// The open card's rail, nil while the open card asks nothing.
     private(set) var model: DecisionRailModel?
     private var view: DecisionRailView?
-    /// How far a press that began while the rail moved was put from where it is, until it ends.
-    private var pressDrift = CGSize.zero
+    /// Where the press that is down goes, until it ends.
+    private var press = DecisionRailView.Press.stays
     private var hideGeneration = 0
     /// Where `place` last put the rail, so a change in its height updates `railFrame`.
     private var placed: (frame: NSRect, room: NSRect)?
@@ -138,7 +138,7 @@ final class DecisionRailPanel {
         let presses: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged]
         if let local = NSEvent.addLocalMonitorForEvents(matching: events.union(presses), handler: { [weak self] event in
             heard()
-            return MainActor.assumeIsolated { self?.onWhatIsDrawn(event) } ?? event
+            return MainActor.assumeIsolated { self == nil ? event : self?.onWhatIsDrawn(event) }
         }) { pointerWatch.append(local) }
         passMouseBesideRail()
     }
@@ -150,11 +150,19 @@ final class DecisionRailPanel {
 
     /// A press while the rail moves, put where the part drawn under it comes to rest: AppKit finds a view there.
     private func onWhatIsDrawn(_ event: NSEvent) -> NSEvent? {
-        guard event.window === panel else { return event }
-        if event.type == .leftMouseDown { pressDrift = view?.drift(at: event.locationInWindow) ?? .zero }
-        defer { if event.type == .leftMouseUp { pressDrift = .zero } }
-        guard pressDrift != .zero, [.leftMouseDown, .leftMouseDragged, .leftMouseUp].contains(event.type) else { return event }
-        let place = NSPoint(x: event.locationInWindow.x + pressDrift.width, y: event.locationInWindow.y + pressDrift.height)
+        guard event.window === panel, [.leftMouseDown, .leftMouseDragged, .leftMouseUp].contains(event.type) else { return event }
+        if event.type == .leftMouseDown {
+            press = view?.press(at: event.locationInWindow) ?? .stays
+            if case .onWords = press { focusField() }
+        }
+        defer { if event.type == .leftMouseUp { press = .stays } }
+        let drift: CGSize
+        switch press {
+        case .stays: return event
+        case .onWords: return nil
+        case .moves(let far): drift = far
+        }
+        let place = NSPoint(x: event.locationInWindow.x + drift.width, y: event.locationInWindow.y + drift.height)
         return NSEvent.mouseEvent(with: event.type, location: place, modifierFlags: event.modifierFlags, timestamp: event.timestamp, windowNumber: event.windowNumber,
                                   context: nil, eventNumber: event.eventNumber, clickCount: event.clickCount, pressure: event.pressure)
     }

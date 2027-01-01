@@ -71,7 +71,7 @@ final class DecisionRailView: NSView {
     let body = RailBox(clips: true)
     let edge = RailFace(cornerRadius: 14.5)
     let glass = NSHostingView(rootView: RailGlass())
-    let question = NSScrollView()
+    let question = RailQuestionScroll()
     let document = RailBox()
     let head = RailBox(clips: true)
     let options = RailBox(clips: true)
@@ -91,6 +91,11 @@ final class DecisionRailView: NSView {
     var pointedAt: String?
     /// Where the pointer last was, in the window, and nil while it is off the rail.
     var pointer: NSPoint?
+    /// Counts the looks for an option under the pointer, so an older one that waits does nothing.
+    var looks = 0
+    /// The rail scrolls the question itself while it puts its parts in their places.
+    var placesParts = false
+    let frames = DecisionRailFrames()
     private var fieldIsFocused = false
     private var updateIsWaiting = false
     /// The parts' words wait until the fold they changed with is on its way.
@@ -135,6 +140,9 @@ final class DecisionRailView: NSView {
         question.borderType = .noBorder
         question.documentView = document
         question.automaticallyAdjustsContentInsets = false
+        question.scrollerStyle = .overlay
+        question.horizontalScrollElasticity = .none
+        question.contentView.postsBoundsChangedNotifications = true
         for view in [glass, question, box, under] { body.addSubview(view) }
         for view in [head, options, foot] { document.addSubview(view) }
         for view in [boxFace, words, send] { box.addSubview(view) }
@@ -190,6 +198,9 @@ final class DecisionRailView: NSView {
         model.$pulses.dropFirst().sink { [weak self] _ in self?.pulse() }.store(in: &watches)
         model.$room.dropFirst().removeDuplicates().sink { [weak self] _ in self?.moveInLayout() }.store(in: &watches)
         model.place.$pictureTop.dropFirst().removeDuplicates().sink { [weak self] in self?.place(pictureTop: $0) }.store(in: &watches)
+        NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification, object: question.contentView).sink { [weak self] _ in
+            if let self, !placesParts { lookAgain() }
+        }.store(in: &watches)
         model.objectWillChange.merge(with: bar.objectWillChange).sink { [weak self] _ in self?.update() }.store(in: &watches)
     }
 
@@ -269,7 +280,7 @@ final class DecisionRailView: NSView {
             cards.forEach { $0.addWords() }
             layoutSubtreeIfNeeded()
         }
-        move()
+        move(from: DecisionRailFrames.press)
         foldGoesFirst = true
         turns += 1
         let turn = turns
@@ -297,6 +308,14 @@ final class DecisionRailView: NSView {
         super.layout()
         guard moveIsWaiting || shown.frame != bounds else { return }
         move()
+    }
+}
+
+/// Draws its scroll bar over the cards, whatever the Mac's setting and whenever that changes. A bar beside them would cut them off.
+final class RailQuestionScroll: NSScrollView {
+    override var scrollerStyle: NSScroller.Style {
+        get { .overlay }
+        set { super.scrollerStyle = .overlay }
     }
 }
 

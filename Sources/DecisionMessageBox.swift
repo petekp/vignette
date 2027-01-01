@@ -109,7 +109,7 @@ struct DecisionUnderBox: View {
                 Text(chip).foregroundStyle(DecisionRailView.quiet(dark: colorScheme == .dark)).padding(.top, 8)
             }
             if let hint = state.value.hint {
-                Text(hint).foregroundStyle(Color(nsColor: .systemRed)).padding(.top, 8)
+                Text(hint).foregroundStyle(DecisionRailView.destructiveWords(dark: colorScheme == .dark)).padding(.top, 8)
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity.animation(Anim.spring(0.2 * Settings.shared.motionScale)))
             }

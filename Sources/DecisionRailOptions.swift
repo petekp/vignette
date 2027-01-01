@@ -171,6 +171,9 @@ private struct DecisionOptionWords: View {
     /// The most lines of the answer's words the card shows.
     private static let answerLines = 6
 
+    /// How faint a title is while its option steps back. A red one has less contrast to give.
+    private static func steppedBack(isRed: Bool) -> Double { isRed ? 0.85 : 0.7 }
+
     var body: some View {
         let look = state.value
         let words = DecisionRailView.accentWords(dark: dark), red = DecisionRailView.destructiveWords(dark: dark)
@@ -196,7 +199,7 @@ private struct DecisionOptionWords: View {
                         (Text(label.title).font(.system(size: 13.5, weight: .medium)).foregroundColor(title)
                          + Text(sentEarlier).font(.system(size: 11.5)).foregroundColor(quiet))
                             .fixedSize(horizontal: false, vertical: true)
-                            .opacity(look.stepsBack && !look.isLocked ? 0.7 : 1)
+                            .opacity(look.stepsBack && !look.isLocked ? Self.steppedBack(isRed: option.isDestructive) : 1)
                             .alignmentGuide(.optionTitle) { $0[.firstTextBaseline] }
                         if let said = look.said {
                             Text("“\(said)”").font(.system(size: 13)).foregroundStyle(.primary.opacity(0.85))

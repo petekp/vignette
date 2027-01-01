@@ -1,6 +1,10 @@
 import AppKit
 import SwiftUI
 
+struct SendSpinner: View {
+    var body: some View { ProgressView().controlSize(.small).tint(.white) }
+}
+
 /// Send as it is drawn. The window server plays the title's way to its rest, so no step of it waits for the app. The view
 /// has the button's size at rest, and its trailing edge stays in place while the leading one moves.
 final class SendButtonView: NSButton {
@@ -58,7 +62,7 @@ final class SendButtonView: NSButton {
 
     // MARK: What it shows
 
-    func show(_ next: SendTitleMotion.Face, _ nextLook: DecisionSendButton.Look, isEnabled: Bool) {
+    func show(_ next: SendTitleMotion.Face, _ nextLook: DecisionSendButton.Look, isEnabled: Bool, at now: CFTimeInterval = CACurrentMediaTime()) {
         self.isEnabled = isEnabled
         if nextLook != look {
             look = nextLook
@@ -67,7 +71,7 @@ final class SendButtonView: NSButton {
         guard next != face else { return }
         face = next
         setAccessibilityLabel(spoken)
-        let now = CACurrentMediaTime(), settings = Settings.shared
+        let settings = Settings.shared
         var title = run.title(at: now)
         title.show(next)
         run = SendTitleRun(title, from: now, motion: settings.motionScale, fades: settings.fadeScale)
@@ -192,7 +196,7 @@ final class SendButtonView: NSButton {
     }
 
     private func spinner(_ item: SendTitleMotion.Item) -> Part {
-        let view = NSHostingView(rootView: ProgressView().controlSize(.small).tint(.white)), side = SendTitleMotion.spinnerWidth
+        let view = NSHostingView(rootView: SendSpinner()), side = SendTitleMotion.spinnerWidth
         let box = RailBox()
         box.setAccessibilityHidden(true)
         box.frame = NSRect(x: 0, y: (SendTitleMotion.height - side) / 2, width: side, height: side)

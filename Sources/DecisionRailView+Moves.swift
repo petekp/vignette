@@ -2,8 +2,16 @@ import AppKit
 import SwiftUI
 
 extension DecisionRailView {
-    /// Takes the rail to the heights its parts ask for: at once the first time, and on a spring from then on.
-    func move() {
+    /// The rail's motion with the question scrolled as far as it is now, which the person changes without a move.
+    var scrolledMotion: DecisionRailMotion? {
+        var motion = motion
+        motion?.scrolled(to: question.contentView.bounds.minY)
+        return motion
+    }
+
+    /// Takes the rail to the heights its parts ask for: at once the first time, and on a spring from then on. `press` is the
+    /// time of the press that asked for it.
+    func move(from press: CFTimeInterval? = nil) {
         moveIsWaiting = false
         let isFolded = list.rail.isFolded
         guard cards.allSatisfy({ $0.isMeasured || isFolded && !$0.size.isAnswer }) else { return }
@@ -15,8 +23,7 @@ extension DecisionRailView {
         let furthest = max(0, fit.head + fit.options + fit.foot - fit.shownQuestion)
         let next = DecisionRailPose(fit, isFolded: isFolded, scroll: min(scrolled, furthest))
         let now = CACurrentMediaTime()
-        if var motion {
-            if motion.target.scroll != scrolled { motion.scrolled(to: scrolled) }
+        if var motion = scrolledMotion {
             motion.move(to: next, duration: Settings.shared.motionUI.relayoutDuration, at: now)
             self.motion = motion
         } else {
@@ -25,10 +32,25 @@ extension DecisionRailView {
         wordsState.show(.init(placeholder: wordsState.value.placeholder, height: fit.words))
         question.hasVerticalScroller = fit.questionScrolls
         question.verticalScrollElasticity = fit.questionScrolls ? .automatic : .none
+        placesParts = true
         place(pictureTop: model.place.pictureTop, at: now)
         question.contentView.scroll(to: NSPoint(x: 0, y: next.scroll))
+        placesParts = false
         if model.naturalHeight != fit.natural { model.naturalHeight = fit.natural }
-        lookAgainAtRest()
+        lookAgain()
+        guard let motion, motion.isMoving(at: now) else { return }
+        frames.move(from: press)
+        showCardsAtRest()
+    }
+
+    /// Shows the words that waited for the end of the fold.
+    private func showCardsAtRest() {
+        guard let motion else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + motion.end - CACurrentMediaTime()) { [weak self] in
+            guard let self, self.motion?.isMoving(at: CACurrentMediaTime()) == false else { return }
+            frames.rest()
+            cards.forEach(show)
+        }
     }
 
     func places(_ pose: DecisionRailPose, pictureTop: CGFloat? = nil) -> DecisionRailPlaces {

@@ -58,4 +58,5 @@ How every animation moves, and where a display link comes from.
   `by=refresh` from the refresh to the step.
 - A line under the screen's rate ends with the power source, Low Power Mode and the thermal state (0 is cool, 3 is critical).
 - A link that asks for less than the screen's rate is at rest and is not counted. Core Animation's and SwiftUI's own animations are
-  not counted either: neither says when a frame was shown.
+  not counted either: neither says when a frame was shown. The decision panel's moves are Core Animation's, and their line
+  has the main thread's turns while they last (`by=turn`, `DecisionRailFrames`).
