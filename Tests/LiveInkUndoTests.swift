@@ -73,7 +73,10 @@ final class LiveInkUndoTests: LiveInkListeningCase {
         let note = try write("make it blue", on: a), trash = note.content.trash
         var presses = 0
         try hangWithTrash(note)
-        trash.onPress = { presses += 1 }
+        trash.onPress = {
+            presses += 1
+            return false
+        }
         let window = try XCTUnwrap(trash.window), pointer = LiveInkTap.pointer
         let middle = window.convertPoint(toScreen: trash.convert(CGPoint(x: trash.bounds.midX, y: trash.bounds.midY), to: nil))
         window.setFrameOrigin(CGPoint(x: window.frame.minX + pointer.x - middle.x, y: window.frame.minY + pointer.y - middle.y))
@@ -85,6 +88,30 @@ final class LiveInkUndoTests: LiveInkListeningCase {
         XCTAssertEqual(presses, 1)
         try press(trash, after: NSEvent.doubleClickInterval)
         XCTAssertEqual(presses, 2)
+    }
+
+    func testTheTrashTakesNoPressMeantForWhatTheNoteGrewOver() throws {
+        let note = try write("make it blue", on: a), trash = note.content.trash
+        let more = " and as round as the button that stands beside it on the page"
+        var presses = 0
+        try hangWithTrash(note)
+        trash.onPress = {
+            presses += 1
+            return false
+        }
+        let window = try XCTUnwrap(trash.window), pointer = LiveInkTap.pointer, short = trash.frame.origin
+        try type(more, in: note)
+        XCTAssertNotEqual(trash.frame.origin, short)
+        let middle = window.convertPoint(toScreen: trash.convert(CGPoint(x: trash.bounds.midX, y: trash.bounds.midY), to: nil))
+        window.setFrameOrigin(CGPoint(x: window.frame.minX + pointer.x - middle.x, y: window.frame.minY + pointer.y - middle.y))
+        try type(String(repeating: "\u{7F}", count: more.count), in: note)
+        XCTAssertEqual(trash.frame.origin, short)
+        RunLoop.main.run(until: Date().addingTimeInterval(NSEvent.doubleClickInterval))
+        try type(more, in: note)
+        try press(trash)
+        XCTAssertEqual(presses, 0)
+        try press(trash, after: NSEvent.doubleClickInterval)
+        XCTAssertEqual(presses, 1)
     }
 
     func testWordsHeardAfterTheTrashTookTheirCommentComeBackWithItOnUndo() throws {
@@ -118,15 +145,22 @@ final class LiveInkUndoTests: LiveInkListeningCase {
         putInSight([a])
         try hangWithTrash(note)
         try listen()
+        try moveField(to: a, at: 0.05, in: note)
         try say("wider")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         liveInk.isInking = false
         note.content.trash.performClick(nil)
         liveInk.undoLastChange()
         XCTAssertEqual(words, ["wider"])
-        try say("please", at: 1, heard: false)
+        XCTAssertEqual(liveInk.openFieldOnUndone()?.id, a)
+        let opened = LiveNotePopover(at: place(on: a))
+        liveInk.note = opened
+        liveInk.notePlace = place(on: a)
+        liveInk.showWords(of: a, in: opened)
+        try say("please", at: 0.3, heard: false)
         endListening()
+        liveInk.keepWords()
         XCTAssertEqual(words, ["wider please"])
-        XCTAssertEqual(liveInk.pins.givenBack, [a])
     }
 
     func testTwoQuickUndosTakeBackTheDeletionAndThenThePin() throws {

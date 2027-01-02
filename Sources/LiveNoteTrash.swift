@@ -6,7 +6,8 @@ import AppKit
 /// Tab in the field goes to the next target, so Control-Tab is the key that reaches it, with keyboard navigation on.
 @MainActor
 final class NoteTrash: NSButton {
-    var onPress: (() -> Void)?
+    /// Answers whether the comment went.
+    var onPress: (() -> Bool)?
     private(set) var isShown = false
     /// Where the pointer was on the screen as the button last came to its place, and when, in seconds of system uptime.
     private var cameToPlace: (pointer: CGPoint, at: TimeInterval)?
@@ -49,9 +50,16 @@ final class NoteTrash: NSButton {
     /// The note came up, or moved to another pin.
     func cameUp() { cameToPlace = (LiveInkTap.pointer, ProcessInfo.processInfo.systemUptime) }
 
-    /// The note grew, changed sides or moved with its window, which can bring the button under a pointer that rests.
-    @objc private func windowChanged() {
+    /// The note changed sides or moved with its window, which can bring the button under a pointer that rests.
+    @objc private func placeChanged() {
         if !hovered { cameUp() }
+    }
+
+    /// The note grows and shrinks inside its window, which takes the row along.
+    override func setFrameOrigin(_ origin: NSPoint) {
+        let moves = origin != frame.origin
+        super.setFrameOrigin(origin)
+        if moves { placeChanged() }
     }
 
     override func viewDidMoveToWindow() {
@@ -59,7 +67,7 @@ final class NoteTrash: NSButton {
         let center = NotificationCenter.default
         for change in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
             center.removeObserver(self, name: change, object: nil)
-            if let window { center.addObserver(self, selector: #selector(windowChanged), name: change, object: window) }
+            if let window { center.addObserver(self, selector: #selector(placeChanged), name: change, object: window) }
         }
     }
 
@@ -76,14 +84,18 @@ final class NoteTrash: NSButton {
     /// Whether a press was meant for it. One made before it came here was not. For as long as a double click takes after that,
     /// neither is one where the pointer already was, nor the second of a double click.
     private func counts(_ press: NSEvent) -> Bool {
-        guard let cameToPlace, press.timestamp < cameToPlace.at + NSEvent.doubleClickInterval else { return true }
+        // A press that another program made can carry no time.
+        let time = press.timestamp > 0 ? press.timestamp : ProcessInfo.processInfo.systemUptime
+        guard let cameToPlace, time < cameToPlace.at + NSEvent.doubleClickInterval else { return true }
         let point = window?.convertPoint(toScreen: press.locationInWindow) ?? .zero
         let hasMoved = hypot(point.x - cameToPlace.pointer.x, point.y - cameToPlace.pointer.y) >= Self.steadyHand
-        return press.timestamp >= cameToPlace.at && press.clickCount < 2 && hasMoved
+        return time >= cameToPlace.at && press.clickCount < 2 && hasMoved
     }
 
     @objc private func pressed() {
-        if isShown { onPress?() }
+        guard isShown, let window else { return }
+        let place = window.convertToScreen(convert(bounds, to: nil)), isClick = NSApp.currentEvent?.type == .leftMouseUp
+        if onPress?() == true, isClick { SecondClickPanel.stand(at: place, over: window) }
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -122,37 +134,41 @@ final class NoteTrash: NSButton {
 
 extension LiveInk {
     func followTrash(of panel: LiveNotePopover) {
-        panel.content.trash.onPress = { [weak self] in self?.deleteOpenComment() }
+        panel.content.trash.onPress = { [weak self] in self?.deleteOpenComment() == true }
     }
 
     /// How long the second press of a deletion that no Undo takes back may come after the first, in seconds.
     private static let secondPressWithin: TimeInterval = 5
 
-    /// The open comment goes with its words, as one step of Undo.
-    func deleteOpenComment() {
-        guard let open = pins.open, notePlace?.anchor == open, mayDelete(open) else { return }
+    /// The open comment goes with its words, as one step of Undo. Answers whether it went.
+    func deleteOpenComment() -> Bool {
+        guard let open = pins.open, notePlace?.anchor == open, mayDelete(open) else { return false }
         endDrag()
         keepWords()
         recordChanges()
         rememberDeletedOwedWords()
-        guard let gone = pins.removeOpen() else { return }
+        guard let gone = pins.removeOpen() else { return false }
         heldKey.swallow(LiveHeldKey.space)
         stopListeningInField()
         closeNote()
         drop([gone])
         recordChanges()
         Log.write("[live-ink] comment deleted pin=\(gone.number)")
+        return true
     }
 
-    /// While the key of Undo is not Vignette's, nothing brings a deleted comment back: the first press only says so.
+    /// While the key of Undo is not Vignette's, nothing brings a deleted comment back: the first press only says so. A double click
+    /// is one press, and so is a key held down.
     private func mayDelete(_ id: Mark.ID) -> Bool {
-        let now = ProcessInfo.processInfo.systemUptime
-        let isSecondPress = undo.deletionAsked.map { $0.id == id && now < $0.at + Self.secondPressWithin } ?? false
-        guard !Self.undoKeyIsFree, !isSecondPress else {
-            undo.deletionAsked = nil
-            return true
+        guard !Self.undoKeyIsFree else { return true }
+        let now = ProcessInfo.processInfo.systemUptime, event = NSApp.currentEvent
+        if event?.type == .keyDown, event?.isARepeat == true { return false }
+        if let first = undo.firstPress, first.pin == id, now < first.at + Self.secondPressWithin {
+            let isSecondPress = now >= first.at + NSEvent.doubleClickInterval
+            if isSecondPress { undo.firstPress = nil }
+            return isSecondPress
         }
-        undo.deletionAsked = (id, now)
+        undo.firstPress = (id, now)
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: "Press again to delete this comment", .priority: NSAccessibilityPriorityLevel.high.rawValue])
         return false

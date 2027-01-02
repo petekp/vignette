@@ -73,15 +73,14 @@ enum NoteLayout {
     static func iconWidth(_ icon: NSImage?) -> CGFloat { icon?.size.width ?? 0 }
     /// The target button's height, centred in the row.
     static let buttonHeight: CGFloat = 22
-    /// The widest a name is shown in the note's row, which the ↩ and the trash share, and in the answer's. Past it the name is cut
-    /// in the middle.
-    static let longestTarget: CGFloat = 140
-    static let longestAnswerer: CGFloat = 180
+    /// The widest a target's name is shown; past it the name is cut in the middle. The ↩, with "Send 12" before it, and the trash fit
+    /// beside one this wide.
+    private static let longestLabel: CGFloat = 144
 
-    /// The width a label of `title` takes in the row, cut at `longest`. A label's cell draws its
+    /// The width a label of `title` takes in the row, cut at `longestLabel`. A label's cell draws its
     /// words a couple of points in from each side.
-    static func labelWidth(_ title: String, upTo longest: CGFloat) -> CGFloat {
-        min(ceil((title as NSString).size(withAttributes: [.font: labelFont]).width) + 4, longest)
+    static func labelWidth(_ title: String) -> CGFloat {
+        min(ceil((title as NSString).size(withAttributes: [.font: labelFont]).width) + 4, longestLabel)
     }
 }
 

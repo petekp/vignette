@@ -114,7 +114,7 @@ extension LiveInk {
     private func click(_ hit: Hit, at point: CGPoint) -> Outcome {
         switch hit {
         case .unsent(let entry):
-            openField(on: entry.id)
+            openField(on: entry.id, turnedAt: turnedAt)
             return .opened(entry.number)
         case .sent: return .nothing
         case .answer(let mark): return pick(mark, at: point)
@@ -253,13 +253,14 @@ extension LiveInk {
     /// shows that they see it, whatever `LiveWindows.covered` says, so only one that is not on the screen is refused.
     /// Answers whether the field went there.
     @discardableResult
-    func openField(on id: Mark.ID) -> Bool {
+    func openField(on id: Mark.ID, turnedAt: Date = Date()) -> Bool {
         guard marksInSight.contains(id) else {
             Log.write("[live-ink] no field on pin \(pins.entry(id)?.number ?? 0): it is not on the screen")
             return false
         }
         keepWords()
         pins.open(id)
+        self.turnedAt = turnedAt
         holdUsesNote = true
         moveFieldToPin(past: windowsToAwait())
         listenForNextPin()

@@ -120,7 +120,7 @@ final class LiveInk {
     /// Watches for the Esc that cancelled the hold to come up. Until it does, its repeats go nowhere.
     var escapeRepeats: Timer?
     var undo = CommentUndo()
-    /// Takes the repeats of the Return that sent.
+    /// Takes the repeats of a key that sent or deleted.
     let heldKey = LiveHeldKey()
     /// Keeps Esc live ink's from the chord's release until the person goes elsewhere.
     var escapeAfterRelease: LiveEscapeAfterRelease?
@@ -134,7 +134,7 @@ final class LiveInk {
     var press: Press?
     /// The unsent pins that were away when last looked at (`followPinsInSight`).
     var pinsAwayBefore: Set<Mark.ID> = []
-    /// When the person turned to the pin the field is on: the press that placed or clicked it, or Return.
+    /// When the person turned to the pin the field is on: its press, Return or an Undo.
     var turnedAt = Date()
     /// This hold placed a pin or opened one, or the person pressed on the field, so its keys are the field's.
     var holdUsesNote = false

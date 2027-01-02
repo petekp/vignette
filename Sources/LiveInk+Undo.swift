@@ -26,7 +26,7 @@ extension LiveInk {
         /// Pins that words or an Undo brought back, until their last words are in (`keepWordsThatBroughtPinsBack`).
         var backByWords: Set<Mark.ID> = []
         /// The comment whose deletion waits for a second press, and when the first came, in seconds of system uptime (`mayDelete`).
-        var deletionAsked: (id: Mark.ID, at: TimeInterval)?
+        var firstPress: (pin: Mark.ID, at: TimeInterval)?
         /// Where the steps of the field's own undo end (`splitTypingUndo`).
         var typing = LiveTypingUndo()
         var typingPause: Timer?
@@ -127,6 +127,7 @@ extension LiveInk {
         windows.lookForCovered()
         guard !waitingPins.contains(undone.id) else { return nil }
         pins.open(undone.id)
+        turnedAt = Date()
         holdUsesNote = true
         return undone
     }
