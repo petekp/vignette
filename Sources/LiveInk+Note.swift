@@ -23,7 +23,7 @@ extension LiveInk {
     func showNote(takingKeys: Bool = true) -> Bool {
         defer { holdKeyTap() }
         let mark = pins.open.flatMap { id in marks.first { $0.id == id } }
-        guard pins.open == nil || mark != nil, let first = mark.map(firstPlace(beside:)) ?? pointerNotePlace() else { return false }
+        guard pins.open == nil || mark != nil, let first = mark.map({ firstPlace(beside: drawn($0)) }) ?? pointerNotePlace() else { return false }
         if let note {
             if let mark, notePlace?.anchor != mark.id {
                 let byThePointer = noteHangsAtPointer

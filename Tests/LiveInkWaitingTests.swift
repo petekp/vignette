@@ -63,6 +63,7 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         let style = UITweaks().markStyle, area = CGRect(x: 60, y: 60, width: 120, height: 80).offsetBy(dx: window.frame.minX, dy: window.frame.minY)
         let pin = LivePin(number: number, at: .area(area, tip: .bottomRight), on: window.frame, markStyle: style)
         liveInk.windows.pin(Mark(id: id, pin, markStyle: style), to: LiveWindows.Target(id: window.id, pid: window.pid, app: window.app, frame: window.frame))
+        liveInk.showMarks()
     }
 
     private var listed: [Window] {
@@ -146,14 +147,17 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         XCTAssertNil(liveInk.waiting.notice)
     }
 
-    func testAChosenCommentOpensUnderAPanelTheWindowCannotRiseOver() throws {
+    func testAChosenCommentUnderAPanelItsWindowCannotRiseOverStaysClosedAndSaysWhy() throws {
         _ = try write("make it blue")
         liveInk.closeField()
         cover("Ruler", level: 3)
         XCTAssertEqual(liveInk.waitingComments.map(\.hidden), ["behind Ruler"])
         liveInk.goTo(a)
         comeForward(page.pid)
-        waitForField(on: a)
+        runTheMainQueue(within: 1) { self.liveInk.waiting.coming == nil }
+        XCTAssertNil(liveInk.pins.open)
+        XCTAssertNotNil(liveInk.waiting.notice)
+        XCTAssertEqual(liveInk.waitingPins, [a])
     }
 
     func testAChosenCommentStaysClosedOnceThePersonWentElsewhere() throws {
@@ -184,7 +188,8 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         runTheMainQueueBlocksDue(within: 0.05)
         comeForward(article.pid)
         runTheMainQueue(within: 1) { self.liveInk.waiting.coming == nil }
-        XCTAssertNotNil(liveInk.waiting.notice)
+        XCTAssertNil(liveInk.pins.open)
+        XCTAssertNil(liveInk.waiting.notice, "the person went to another app themselves")
     }
 
     func testTheWindowStaysWhereItIsWhileTheStackOrTheAnnotatorIsUp() throws {
@@ -223,37 +228,102 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         XCTAssertEqual(liveInk.pins.unsent.map(\.words), ["make it blue"])
     }
 
-    func testAChosenCommentPastTheEdgeOfItsWindowComesIntoItWithoutAStepOfUndo() throws {
+    private var ownArea: CGRect? { liveInk.boxPin(a)?.pin.area }
+
+    private var drawnArea: CGRect? { if case .area(let area, _) = liveInk.boxPlace(a) { area } else { nil } }
+
+    private func openPastTheEdge() throws {
         _ = try write("make it blue")
         liveInk.closeField()
         page.frame.size.width = 100
         look()
         XCTAssertEqual(liveInk.waitingComments.map(\.hidden), ["past the window's edge"])
         runTheMainQueueBlocksDue(within: 0.05)
-        let before = try XCTUnwrap(liveInk.boxPin(a)?.pin.area), steps = liveInk.undo.history.count
-        XCTAssertEqual(steps, 1)
         liveInk.goTo(a)
         comeForward(page.pid)
         waitForField(on: a)
-        runTheMainQueueBlocksDue(within: 0.05)
-        XCTAssertEqual(liveInk.boxPin(a)?.pin.area, CGRect(x: 0, y: before.minY, width: 100, height: before.height))
+    }
+
+    private func expectTheFieldAtTheMarker() throws {
+        runTheMainQueue(within: 2) { self.liveInk.boxes.lastTick == nil }
+        let marks = try XCTUnwrap(liveInk.windows.windows[page.id]?.overlay.marks)
+        let hungFrom = try XCTUnwrap(marks.note?.place.at).offsetBy(dx: marks.noteShift.dx, dy: marks.noteShift.dy)
+        let marker = try XCTUnwrap(liveInk.windows.drawnMark(a)?.livePin?.square(UITweaks().markStyle.pin)).offsetBy(dx: -page.frame.minX, dy: -page.frame.minY)
+        XCTAssertEqual(hungFrom.midX, marker.midX, accuracy: 1)
+        XCTAssertEqual(hungFrom.midY, marker.midY, accuracy: 1)
+    }
+
+    func testAChosenCommentPastTheEdgeOfItsWindowIsShownAtTheEdgeOnlyWhileItsFieldIsOpen() throws {
+        try openPastTheEdge()
+        let own = CGRect(x: 60, y: 60, width: 120, height: 80), steps = liveInk.undo.history.count
+        XCTAssertEqual(drawnArea, CGRect(x: 0, y: 60, width: 100, height: 80))
+        XCTAssertEqual(ownArea, own)
+        XCTAssertEqual(liveInk.prepared?.of.ink.compactMap(\.livePin?.area), [own.offsetBy(dx: page.frame.minX, dy: page.frame.minY)])
         XCTAssertEqual(liveInk.waitingPins, [])
+        try expectTheFieldAtTheMarker()
+
+        liveInk.closeField()
+        runTheMainQueue(within: 1) { self.drawnArea == own }
+        XCTAssertEqual(ownArea, own)
+        XCTAssertEqual(liveInk.waitingPins, [a])
         XCTAssertEqual(liveInk.undo.history.count, steps)
         XCTAssertEqual(liveInk.pins.entry(a)?.words, "make it blue")
     }
 
-    func testAChosenCommentPastTheEdgeOfTheScreenComesOntoIt() throws {
+    func testACommentShownAtTheEdgeGoesToItsOwnPlaceOnceItsWindowGrowsOverIt() throws {
+        try openPastTheEdge()
+        page.frame.size.width = 400
+        look()
+        runTheMainQueue(within: 1) { self.drawnArea == self.ownArea }
+        XCTAssertEqual(ownArea, CGRect(x: 60, y: 60, width: 120, height: 80))
+        XCTAssertEqual(liveInk.pins.open, a)
+        try expectTheFieldAtTheMarker()
+    }
+
+    func testACommentDraggedWhileItIsShownAtTheEdgeStaysWhereItWasDropped() throws {
+        try openPastTheEdge()
+        let own = CGRect(x: 60, y: 60, width: 120, height: 80)
+        let grab = CGPoint(x: page.frame.minX + 50, y: page.frame.minY + 100)
+        liveInk.boxActed(.pressed(a, .inside, grab, clicks: 1))
+        liveInk.drag(to: CGPoint(x: grab.x, y: grab.y + 30))
+        liveInk.endDrag(puttingBack: true)
+        runTheMainQueue(within: 1) { self.drawnArea?.minX == 0 }
+        XCTAssertEqual(ownArea, own)
+
+        liveInk.boxActed(.pressed(a, .inside, grab, clicks: 1))
+        liveInk.drag(to: CGPoint(x: grab.x, y: grab.y + 30))
+        liveInk.boxActed(.released(CGPoint(x: grab.x, y: grab.y + 30)))
+        XCTAssertEqual(ownArea, CGRect(x: 0, y: 90, width: 100, height: 80))
+        liveInk.closeField()
+        runTheMainQueueBlocksDue(within: 0.1)
+        XCTAssertEqual(ownArea, CGRect(x: 0, y: 90, width: 100, height: 80))
+        XCTAssertEqual(liveInk.waitingPins, [])
+        liveInk.undoLastChange()
+        XCTAssertEqual(ownArea, CGRect(x: 0, y: 60, width: 100, height: 80), "where it was shown, inside the window as it is now")
+    }
+
+    func testACommentPastTheEdgeOfTheScreenIsShownOnThePartOfItThePersonSees() throws {
         _ = try write("make it blue")
         liveInk.closeField()
-        let left = try XCTUnwrap(StateReport.screenFrames.map(\.minX).min())
-        page.frame.origin.x = left - 300
+        let screens = NSScreen.screens.map { (whole: StateReport.flipped($0.frame), free: StateReport.flipped($0.visibleFrame)) }
+        let lowest = try XCTUnwrap(screens.max { $0.whole.maxY < $1.whole.maxY })
+        page.frame.origin = CGPoint(x: lowest.free.minX + 20, y: lowest.free.maxY - 50)
         look()
         XCTAssertEqual(liveInk.waitingComments.map(\.hidden), ["past the screen's edge"])
         liveInk.goTo(a)
         comeForward(page.pid)
         waitForField(on: a)
-        XCTAssertEqual(liveInk.boxPin(a)?.pin.area?.minX, 300)
+        XCTAssertEqual(ownArea, CGRect(x: 60, y: 60, width: 120, height: 80))
+        let marker = try XCTUnwrap(liveInk.windows.drawnMark(a)?.livePin?.square(UITweaks().markStyle.pin))
+        XCTAssertLessThanOrEqual(marker.maxY, lowest.free.maxY)
         XCTAssertEqual(liveInk.waitingPins, [])
+    }
+
+    func testTheDockHidesWhatIsUnderItExceptInFullScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800), free = CGRect(x: 0, y: 30, width: 1000, height: 700)
+        XCTAssertEqual(LiveWindows.visible(for: CGRect(x: 0, y: 30, width: 1000, height: 740), on: screen, free: free), free)
+        XCTAssertEqual(LiveWindows.visible(for: CGRect(x: 0, y: 30, width: 500, height: 770), on: screen, free: free), screen)
+        XCTAssertEqual(LiveWindows.visible(for: screen, on: screen, free: free), screen)
     }
 
     func testTheRowOfACommentWithoutWordsIsNamedAfterItsWindow() {

@@ -21,9 +21,6 @@ final class LiveWindows {
     var noteMovedAt: CFTimeInterval = 0
     /// The unsent pins on windows on the screen that the person cannot see, at the last look (`lookForCovered`).
     var covered: Set<Mark.ID> = []
-    /// Those of them that ordinary windows alone would hide, or the screens' edges. A panel over every app's windows hides
-    /// the rest, which the person may see through.
-    var coveredByWindows: Set<Mark.ID> = []
     /// Where the window list comes from.
     var reader = WindowReader()
     var lastCoverLook: CFTimeInterval = 0
@@ -109,6 +106,8 @@ final class LiveWindows {
     struct Placed {
         /// In points from the window's top-left.
         var mark: Mark
+        /// Where it is drawn instead, for as long as its field is open and its own place is past an edge (`LiveInk.showAtEdge`).
+        var drawnAt: Pin.Place?
         /// The rect it draws in (`drawnExtent`), in the same coordinates, which the overlay covers.
         var extent: CGRect?
         /// Its point is past the window's edge, after the window shrank: hidden until the window grows
@@ -167,7 +166,7 @@ final class LiveWindows {
     /// Takes the styles' sizes again, after a tweak changed them.
     func restyle() {
         for window in windows.values {
-            for index in window.pins.indices { window.pins[index].extent = drawnExtent?(window.pins[index].mark) }
+            for index in window.pins.indices { window.pins[index].extent = drawnExtent?(window.pins[index].drawn) }
             fitOverlay(window)
         }
     }
@@ -248,7 +247,7 @@ final class LiveWindows {
     func show(markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, heldBack: Set<Mark.ID> = [],
               pulsing: Set<Mark.ID>, failed: Set<Mark.ID> = [], finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
         for window in windows.values {
-            window.overlay.marks.show(window.pins.map(\.mark), markStyle: markStyle, textStyle: textStyle,
+            window.overlay.marks.show(window.pins.map(\.drawn), markStyle: markStyle, textStyle: textStyle,
                                       drawingOn: drawingOn, heldBack: heldBack, pulsing: pulsing, failed: failed, finishing: finishing, overDark: overDark)
             fadeOutUndrawn(window)
         }
@@ -310,7 +309,7 @@ final class LiveWindows {
     func fitMarks(_ window: Tracked) {
         var hid = Set<Mark.ID>(), back = Set<Mark.ID>()
         for index in window.pins.indices {
-            let outside = !Self.fits(window.pins[index].mark, in: window.frame.size)
+            let outside = !Self.fits(window.pins[index].drawn, in: window.frame.size)
             guard outside != window.pins[index].outside else { continue }
             window.pins[index].outside = outside
             if outside { hid.insert(window.pins[index].mark.id) } else { back.insert(window.pins[index].mark.id) }

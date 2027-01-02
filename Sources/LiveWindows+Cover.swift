@@ -9,58 +9,59 @@ extension LiveWindows {
     private nonisolated static let leastSeen: CGFloat = 4
 
     /// Looks at which of the `drafts` have nothing to be seen of them, neither the teardrop nor the box: all of it is under
-    /// other windows, its app's sheets and lists among them, or past the screens' edges.
+    /// other windows, its app's sheets and lists among them, or past the edge of what the person sees of the screens.
     func lookForCovered() {
         lastCoverLook = CACurrentMediaTime()
         let ids = drafts?() ?? []
-        guard !ids.isEmpty else { return (covered, coveredByWindows) = ([], []) }
-        let style = Settings.shared.data.ui.markStyle.pin
+        covered = []
+        guard !ids.isEmpty else { return }
         let list = windowList()
-        let screens = StateReport.screenFrames
-        (covered, coveredByWindows) = ([], [])
         for window in windows.values where window.onScreen {
             let pins = window.pins.filter { ids.contains($0.mark.id) }
             guard !pins.isEmpty else { continue }
-            let covers = Self.hiding(in: windowsOver(window, in: list), screens: screens)
-            let ordinary = covers.filter { $0.level == 0 }.map(\.target.frame) + window.overlay.cuts
+            let covers = hiding(window, in: list).map(\.target.frame) + window.overlay.cuts, screens = Self.visible(for: window.frame)
             for pin in pins {
-                guard let parts = Self.parts(of: pin, on: window, style),
-                      !parts.contains(where: { Self.isSeen($0, past: covers.map(\.target.frame) + window.overlay.cuts, on: screens) }) else { continue }
+                guard let parts = Self.parts(of: pin.drawn, on: window),
+                      !parts.contains(where: { Self.isSeen($0, past: covers, on: screens) }) else { continue }
                 covered.insert(pin.mark.id)
-                if !parts.contains(where: { Self.isSeen($0, past: ordinary, on: screens) }) { coveredByWindows.insert(pin.mark.id) }
             }
         }
     }
 
-    enum Edge { case window, screen }
+    /// What hides a mark.
+    struct Cover {
+        /// Such as "behind Notes".
+        let words: String
+        /// It still hides the mark once the mark's window is in front of every other app's: a floating panel, or a sheet.
+        let stays: Bool
+    }
 
-    /// The edge a mark on a window on the screen is past, whatever is in front of it.
-    func edgePast(_ id: Mark.ID) -> Edge? {
-        guard let window = tracked(under: id), window.onScreen, let pin = window.pins.first(where: { $0.mark.id == id }) else { return nil }
-        guard !pin.outside else { return .window }
-        guard let parts = Self.parts(of: pin, on: window, Settings.shared.data.ui.markStyle.pin) else { return nil }
-        return parts.contains { Self.isSeen($0, past: [], on: StateReport.screenFrames) } ? nil : .screen
+    /// What hides the pin from the person at `place`, in points from its window's top left, or at its own. `list` is the window list.
+    func cover(of id: Mark.ID, at place: Pin.Place? = nil, in list: [[String: Any]]) -> Cover? {
+        guard var (mark, window) = placed(id), window.onScreen else { return nil }
+        if let place { mark.put(at: place, markStyle: Settings.shared.data.ui.markStyle) }
+        guard let parts = Self.parts(of: mark, on: window) else { return nil }
+        let covers = hiding(window, in: list), cuts = window.overlay.cuts, screens = Self.visible(for: window.frame)
+        func isSeen(past covers: [CGRect]) -> Bool { parts.contains { Self.isSeen($0, past: covers, on: screens) } }
+        guard !isSeen(past: covers.map(\.target.frame) + cuts) else { return nil }
+        let front = covers.first { cover in parts.contains { $0.intersects(cover.target.frame) } }?.target
+        // Its app's own sheets and lists are under the overlay, which has them cut out.
+        let app = front.flatMap { $0.pid == window.pid ? nil : $0.app }
+        return Cover(words: "behind \(app ?? "another window")", stays: !isSeen(past: covers.filter { $0.level > 0 }.map(\.target.frame) + cuts))
     }
 
     /// Why a mark out of sight cannot be seen, in words, when its window is on the screen. `list` is the window list.
     func whyHidden(_ id: Mark.ID, in list: [[String: Any]]) -> String? {
         switch edgePast(id) {
-        case .window: return "past the window's edge"
-        case .screen: return "past the screen's edge"
-        case nil: break
+        case .window: "past the window's edge"
+        case .screen: "past the screen's edge"
+        case nil: cover(of: id, in: list)?.words
         }
-        guard covered.contains(id), let window = tracked(under: id), let pin = window.pins.first(where: { $0.mark.id == id }),
-              let parts = Self.parts(of: pin, on: window, Settings.shared.data.ui.markStyle.pin) else { return nil }
-        let front = Self.hiding(in: windowsOver(window, in: list), screens: StateReport.screenFrames).map(\.target)
-            .first { target in parts.contains { $0.intersects(target.frame) } }
-        // Its app's own sheets and lists are under the overlay, which has them cut out.
-        guard let front, front.pid != window.pid else { return "behind another window" }
-        return front.app.map { "behind \($0)" }
     }
 
-    /// `parts(of:_:)` in global top-left points.
-    private static func parts(of pin: Placed, on window: Tracked, _ style: PinStyle) -> [CGRect]? {
-        pin.mark.livePin.map { parts(of: $0, style).map { $0.offsetBy(dx: window.frame.minX, dy: window.frame.minY) } }
+    /// `parts(of:_:)` of a mark in points from `window`'s top left, in global ones.
+    static func parts(of mark: Mark, on window: Tracked) -> [CGRect]? {
+        mark.livePin.map { parts(of: $0, Settings.shared.data.ui.markStyle.pin).map { $0.offsetBy(dx: window.frame.minX, dy: window.frame.minY) } }
     }
 
     /// Whether `pin`, which went, would show if it came back now on `window`, its own. With that closed, it comes back on the screen.
@@ -82,9 +83,10 @@ extension LiveWindows {
         return window.lift == nil ? WindowList.above(CGWindowID(window.overlay.windowNumber), in: above) : above
     }
 
-    private static func hiding(in windows: [[String: Any]], screens: [CGRect]) -> [(target: Target, level: Int)] {
-        hiding(in: windows, own: ProcessInfo.processInfo.processIdentifier,
-               ownTitled: Set(titledWindows().map { CGWindowID($0.windowNumber) }), screens: screens)
+    /// The windows of `list` that hide what of `window` is behind them, with their levels.
+    private func hiding(_ window: Tracked, in list: [[String: Any]]) -> [(target: Target, level: Int)] {
+        Self.hiding(in: windowsOver(window, in: list), own: ProcessInfo.processInfo.processIdentifier,
+                    ownTitled: Set(Self.titledWindows().map { CGWindowID($0.windowNumber) }), screens: StateReport.screenFrames)
     }
 
     /// Those of `windows` that hide what is behind them. A panel over the ordinary windows that fills a screen is

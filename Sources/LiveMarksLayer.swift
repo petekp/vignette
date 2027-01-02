@@ -50,7 +50,7 @@ final class LiveMarksLayer: CALayer {
     var holdsNote: Bool { note != nil }
     /// Where the tip of the mark the note hangs from was as the note was hung, and how far the note has gone from there with it.
     private var noteTip: CGPoint?
-    private var noteShift = CGVector.zero
+    private(set) var noteShift = CGVector.zero
 
     init(scale: CGFloat) {
         self.scale = scale

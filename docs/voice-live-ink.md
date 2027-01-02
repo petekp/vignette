@@ -63,9 +63,8 @@ Choosing a row opens its comment. When it can't, a notice by the pointer says wh
 | When | Words |
 | --- | --- |
 | The stack or the annotator stayed up (`screenTaken`) | Your screenshots are open. You can close them and choose the comment again. |
-| Another app came forward meanwhile (`anotherCameForward`) | Another app came forward first. You can choose the comment again. |
-| A field by the pointer has words (`stillWriting`) | You're still writing another comment. You can finish it and choose this one again. |
-| Its window is on the screen and the comment still can't be seen (`whyNotOpened`) | The comment is still *reason*. You can open it once you see it. |
+| Something still covers it (`notice(hidden:)`) | The comment is behind *app*. You'll see it once that window is out of the way. / The comment is behind another window. You'll see it once that window is out of the way. |
+| Nothing of its window is on a screen (`whyNotOpened`) | The comment's window is off the screen. You'll see it once you move the window. |
 | Its window didn't come back to the screen | *app*'s window didn't come forward. You can open it to see the comment. |
 | Neither its window nor its app is known | Vignette couldn't bring the comment into sight. You can choose it again. |
 

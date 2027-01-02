@@ -61,13 +61,13 @@ extension LiveInk {
     /// Whether the pointer is on an unsent pin that Esc may take.
     private func pointerIsOnUnsentPin() -> Bool {
         let taken = pinsEscTakes
-        return Self.pinHit(at: Self.pointer, in: shownMarks.filter { taken.contains($0.id) }, markStyle: Settings.shared.data.ui.markStyle) != nil
+        return Self.pinHit(at: Self.pointer, in: drawnMarks.filter { taken.contains($0.id) }, markStyle: Settings.shared.data.ui.markStyle) != nil
     }
 
     /// Whether the pointer is within `reach` of a mark, or on a reply, that shows on the active Space.
     func pointerIsOnInk(reach: CGFloat = LiveInk.pickReach) -> Bool {
         let point = Self.pointer
-        let onMark = shownMarks.contains { mark in
+        let onMark = drawnMarks.contains { mark in
             let box = mark.shapeExtent ?? Self.drawnExtent(of: mark, sizes: answerSizes)
             return box?.insetBy(dx: -reach, dy: -reach).contains(point) == true
         }

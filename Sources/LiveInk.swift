@@ -204,6 +204,7 @@ final class LiveInk {
         let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { [weak self] _, _ in
             MainActor.assumeIsolated {
                 self?.bringNoteBack()
+                self?.followEdge()
                 self?.followPinsInSight()
                 self?.openFieldOnPutBack()
                 self?.openComingComment()

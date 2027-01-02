@@ -25,6 +25,8 @@ final class WaitingComments {
     var pins: Set<Mark.ID> = [] { didSet { if pins.count != oldValue.count { onCount?() } } }
     var onCount: (() -> Void)?
     var coming: Coming?
+    /// The chosen comment while it is drawn at the edge its place is past (`LiveInk.showAtEdge`).
+    var atEdge: Mark.ID?
     /// Says why a chosen comment did not open.
     var notice: LiveInkOverlay?
 
@@ -41,6 +43,9 @@ final class WaitingComments {
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.front = self?.frontApp() } }
     }
+
+    /// The person moved comment `id`, so what they gave it is its own place now.
+    func stayWhereMoved(_ id: Mark.ID) { if atEdge == id { atEdge = nil } }
 
     func end() {
         coming = nil
@@ -82,8 +87,6 @@ extension LiveInk {
     private static let activationLimit: CFTimeInterval = 0.6
     /// How long the stack or the annotator has to close, as the press on the menu bar makes it.
     private static let screenLimit: CFTimeInterval = 1
-    /// How long macOS has to go to the Space of a comment on no window.
-    private static let spaceLimit: CFTimeInterval = 0.7
 
     /// The comments out of sight, by number.
     var waitingComments: [WaitingComment] {
@@ -123,28 +126,27 @@ extension LiveInk {
         guard pins.open == asked.open else { return leaveComing("the person went to another comment") }
         let window = windows.tracked(under: coming.pin)
         let isElsewhere = ![asked.front, window?.pid, ProcessInfo.processInfo.processIdentifier].contains(waiting.front)
-        guard !isElsewhere else { return leaveComing("another app came forward", saying: Self.anotherCameForward) }
+        guard !isElsewhere else { return leaveComing("the person went to another app") }
         guard now - asked.at < Self.comingLimit else { return leaveComing("it did not come into sight", saying: whyNotOpened(coming.pin)) }
         guard mayInk() else { return }
-        guard window.map({ hasCome($0, since: asked.shownSince, at: now) }) ?? isOnThisSpace(coming.pin, since: asked.at, at: now) else { return }
-        bringPastEdge(coming.pin)
-        guard windows.edgePast(coming.pin) == nil, !windows.coveredByWindows.contains(coming.pin) else { return }
-        // The words of a field by the pointer are on no pin that would keep them.
-        let wouldLoseWords = noteHangsAtPointer && note?.isEmpty == false
-        guard !wouldLoseWords else { return leaveComing("the field by the pointer has words", saying: Self.stillWriting) }
-        waiting.end()
+        guard window.map({ hasCome($0, since: asked.shownSince, at: now) }) ?? comesToThisSpace(coming.pin) else { return }
+        let edge = windows.placeAtEdge(of: coming.pin), isOffEveryScreen = edge == nil && windows.edgePast(coming.pin) != nil
+        guard !isOffEveryScreen else { return }
+        if let cover = windows.cover(of: coming.pin, at: edge, in: windows.windowList()) {
+            return cover.stays ? leaveComing("it is \(cover.words)", saying: Self.notice(hidden: cover.words)) : ()
+        }
+        showAtEdge(coming.pin)
         FocusReturn.shared.sessionStarting()
-        openField(on: coming.pin)
+        guard openField(on: coming.pin) else { return leaveComing("it is not on the screen", saying: whyNotOpened(coming.pin)) }
+        // The field hangs where the marker will be, which may still be on its way there.
+        if waiting.atEdge != nil { drawBox(coming.pin) }
+        waiting.end()
     }
 
     private func askForward(_ id: Mark.ID) {
         waiting.coming?.asked = WaitingComments.Asked(open: pins.open, front: waiting.front, at: CACurrentMediaTime())
         lookAgain(after: Self.comingLimit)
-        if let window = windows.tracked(under: id) { return windows.bringForward(window) }
-        guard let overlay = surfaces.first(where: { $0.marks.contains { $0.id == id } })?.overlay, !overlay.isOnActiveSpace else { return }
-        lookAgain(after: Self.spaceLimit)
-        NSApp.activate(ignoringOtherApps: true)
-        overlay.makeKeyAndOrderFront(nil)
+        if let window = windows.tracked(under: id) { windows.bringForward(window) }
     }
 
     /// The run loop may have nothing else to wake it by then.
@@ -159,53 +161,36 @@ extension LiveInk {
         return window.host?.isKeyWindow ?? (waiting.front == window.pid) || now - (since ?? now) >= Self.activationLimit
     }
 
-    /// Whether a comment on no window is on the Space the person sees. Once macOS had the time to go to its Space and did
-    /// not, the comment comes to this one.
-    private func isOnThisSpace(_ id: Mark.ID, since: CFTimeInterval, at now: CFTimeInterval) -> Bool {
+    /// Whether a comment on no window is on the Space the person sees, where it is brought from another one: there is no window
+    /// that macOS could go to.
+    private func comesToThisSpace(_ id: Mark.ID) -> Bool {
         guard waitingPins.contains(id) else { return true }
-        guard now - since >= Self.spaceLimit, let mark = screenMarks.first(where: { $0.id == id }) else { return false }
+        guard let mark = screenMarks.first(where: { $0.id == id }) else { return false }
         let among = activeSurfaces()
         guard let home = home(of: mark, among: among) else { return false }
         for surface in surfaces { surface.marks.removeAll { $0.id == id } }
         add(mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle)
         dropPrepared()
-        closeEmpty(fade: 0)
+        drawingOn.insert(id)
         showMarks()
+        if notePlace?.anchor == id {
+            keepWords()
+            closeNote()
+        }
+        closeEmpty(fade: 0)
         Log.write("[live-ink] the chosen comment came to this Space")
         return true
-    }
-
-    /// A chosen comment past its window's edge or the screen's goes the least way into the part of its window that shows.
-    /// It is no step of Undo, which would put it out of sight again.
-    private func bringPastEdge(_ id: Mark.ID) {
-        guard windows.edgePast(id) != nil, let window = windows.tracked(under: id), let room = room(for: id), let pin = boxPin(id)?.pin,
-              let screen = StateReport.screenFrames.max(by: { Self.shared($0, window.frame) < Self.shared($1, window.frame) }) else { return }
-        let here = screen.offsetBy(dx: -window.frame.minX, dy: -window.frame.minY), shown = here.intersection(room)
-        guard !shown.isEmpty else { return }
-        let inside = LiveBoxDrag.fitted(pin.place, in: shown), marker = pin.put(at: inside).square(Settings.shared.data.ui.markStyle.pin)
-        let place = LiveBoxDrag.fitted(inside.offsetBy(Self.offset(moving: marker, into: here)), in: shown)
-        boxes.motions[id, default: LiveBoxMotion()].jumped(by: LiveBoxSides(from: place, to: pin.place))
-        makeRoomForLight(of: id, in: room)
-        putBox(id, at: place)
-        windows.lookForCovered()
-        boxes.pictureDue(for: id) { [weak self] in self?.takePictureOfMoved() }
-        Log.write("[live-ink] the chosen comment came in from past an edge")
-    }
-
-    private static func shared(_ a: CGRect, _ b: CGRect) -> CGFloat {
-        let both = a.intersection(b)
-        return both.isNull ? 0 : both.width * both.height
     }
 
     // MARK: When it does not open
 
     static let screenTaken = "Your screenshots are open. You can close them and choose the comment again."
-    static let anotherCameForward = "Another app came forward first. You can choose the comment again."
-    static let stillWriting = "You're still writing another comment. You can finish it and choose this one again."
+    static func notice(hidden words: String) -> String { "The comment is \(words). You'll see it once that window is out of the way." }
 
     private func whyNotOpened(_ id: Mark.ID) -> String {
         guard mayInk() else { return Self.screenTaken }
-        if let hidden = windows.whyHidden(id, in: windows.windowList()) { return "The comment is still \(hidden). You can open it once you see it." }
+        if windows.edgePast(id) != nil { return "The comment's window is off the screen. You'll see it once you move the window." }
+        if let cover = windows.cover(of: id, in: windows.windowList()) { return Self.notice(hidden: cover.words) }
         guard let app = windows.tracked(under: id)?.app else { return "Vignette couldn't bring the comment into sight. You can choose it again." }
         return "\(app)'s window didn't come forward. You can open it to see the comment."
     }

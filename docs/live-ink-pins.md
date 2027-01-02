@@ -52,7 +52,7 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
 - The pins sent together are one ask to Claude or Codex, or one card to a session. Each pin's words go on
   its mark as it is sent (`LivePin.words`). Until then they are in `LivePins` alone.
 - An unsent pin out of sight waits: on a minimized window, on another Space, or with nothing of it to be seen, neither its teardrop
-  nor its box, under other windows, its app's own sheets and lists among them, or past the screen's edge (`LiveInk.waitingPins`). Return, ⌘Return and Esc pass over it, it is in
+  nor its box, under other windows, its app's own sheets and lists among them, or past the edge of its window or of what the menu bar and the Dock leave of the screen (`LiveInk.waitingPins`). Return, ⌘Return and Esc pass over it, it is in
   no picture, and it keeps its words. One whose box shows is in sight though its teardrop does not, and so is the one the person is typing on. Which pins are covered is read from the window
   list ten times a second, and again at Return and as a press starts (`LiveWindows.lookForCovered`). A floating panel that fills
   the screen counts as clear.
@@ -61,10 +61,14 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   changed, so it is the count Return passes over. A pin without words is listed by its window's title.
 - Choosing one brings its window forward (`LiveWindows.bringForward`), and the field opens on it once it is in sight and its app has the keys, or
   0.6 s after it is in sight (`openComingComment`). None of it sends or deletes a pin or changes its words:
-  - A pin past its window's edge or the screen's then goes the least way into the part of its window that shows (`bringPastEdge`). Only
-    choosing it does this. It is no step of Undo, which would put the pin out of sight again.
-  - A pin on no window is on another Space. When macOS has not gone there within 0.7 s, the pin comes to the Space the person is on.
-  - A panel over every app's windows, which the pin's window cannot rise over, does not keep the field closed (`coveredByWindows`).
+  - A pin past an edge never changes its place. It is drawn at the nearest point of its window that shows for as long as its field is
+    open (`LiveInk+PastEdge.swift`), and its field hangs from there. What it points at, its picture and its steps of Undo are those of its own
+    place. It goes back there as the field closes or Return sends it, and as soon as its window shows that place again. A drag or an arrow
+    key that moves it meanwhile is a move like any other, from its own place to where it was put.
+  - A pin on no window is on another Space, and comes to the Space the person is on at once. macOS goes to no Space for it.
+  - A pin that something still covers stays closed, and a notice says what it is behind. Under a panel over every app's windows, or a sheet of
+    its own window, the notice comes at once, and under another window after 3 s (`LiveWindows.cover`).
+  - When the person goes to another app meanwhile, the field stays closed without a notice.
   - While the stack or the annotator is up, no window is asked forward. They have 1 s to close, since the press on the menu bar closes them.
   - Words still coming from speech go first, since they can send every pin in sight.
   - The field stays closed when the pin is not in sight within 3 s, when the stack or the annotator stays up, when another app came forward, and

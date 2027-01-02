@@ -247,7 +247,6 @@ extension LiveWindows {
         for window in closed {
             windows[window.id] = nil
             covered.subtract(window.pins.map(\.mark.id))
-            coveredByWindows.subtract(window.pins.map(\.mark.id))
             Log.write("[live-ink] window=\(window.id) closed marks=\(window.pins.count)")
         }
         let gone = closed.flatMap { window in

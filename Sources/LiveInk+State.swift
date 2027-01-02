@@ -18,9 +18,11 @@ extension LiveInk {
                 ]
             },
             "marks": marks.map { mark -> [String: Any] in
-                let extent = mark.shapeExtent ?? LiveAnswerLayout.noteBox(mark, sizes: answerSizes)
-                let frame = extent.map { [$0.minX, $0.minY, $0.width, $0.height].map { Int($0.rounded()) } } ?? []
-                return ["id": mark.id.uuidString, "type": mark.kind.rawValue, "frame": frame, "agent": mark.agent,
+                let frame = { [answerSizes] (mark: Mark) -> [Int] in
+                    let extent = mark.shapeExtent ?? LiveAnswerLayout.noteBox(mark, sizes: answerSizes)
+                    return extent.map { [$0.minX, $0.minY, $0.width, $0.height].map { Int($0.rounded()) } } ?? []
+                }
+                return ["id": mark.id.uuidString, "type": mark.kind.rawValue, "frame": frame(mark), "drawn": frame(drawn(mark)), "agent": mark.agent,
                         "shown": shownMarks.contains { $0.id == mark.id }, "window": windows.window(of: mark.id).map { Int($0) } ?? NSNull()]
             },
             "windows": windows.stateJSON,
