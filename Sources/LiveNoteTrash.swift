@@ -173,7 +173,8 @@ extension LiveInk {
             return isSecondPress
         }
         undo.firstPress = (id, now)
-        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+        guard let window = note?.content.window else { return false }
+        NSAccessibility.post(element: window, notification: .announcementRequested,
                              userInfo: [.announcement: "Press again to delete this comment", .priority: NSAccessibilityPriorityLevel.high.rawValue])
         return false
     }
