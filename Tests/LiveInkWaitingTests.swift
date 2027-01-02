@@ -135,6 +135,54 @@ final class LiveInkWaitingTests: LiveInkWaitingCase {
         XCTAssertNotNil(liveInk.waiting.notice)
     }
 
+    func testAChosenCommentClosesTheAnnotatorAsAPressOutsideDoesAndItsWordsAreKept() throws {
+        _ = try write("make it blue")
+        liveInk.closeField()
+        cover()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("vignette-chosen-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let key = ScreenshotKey(asGiven: folder.appendingPathComponent("Screenshot.png"))
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 200, bitsPerSample: 8, samplesPerPixel: 4,
+                                                 hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: key.url)
+        let annotator = AnnotationController(), room = try XCTUnwrap(NSScreen.main).visibleFrame
+        var stored: [String] = [], closed: [String] = []
+        annotator.onDrawing = { _, words, _, _ in stored.append(words) }
+        annotator.onMessage = { words, _, _ in stored.append(words) }
+        annotator.onClosed = { [weak self] ending, via in
+            closed.append("\(ending) \(via.rawValue)")
+            annotator.hide()
+            self?.mayInk = true
+        }
+        defer {
+            annotator.abandon()
+            annotator.window?.orderOut(nil)
+        }
+        mayInk = false
+        annotator.prepare(Screenshot(key: key), opening: Opening(id: 1, key: key),
+                          in: NSRect(x: room.midX - 200, y: room.midY - 100, width: 400, height: 200), room: room)
+        annotator.toolbar.model.begin(replyTo: AgentDestination(id: "s", name: "Ledger", address: .claudeSession("session-1")), carryingTarget: false)
+        annotator.show(watchesClickOutside: true)
+        annotator.toolbar.model.message = "the box scrolls"
+
+        liveInk.goTo(a)
+        runTheMainQueue(within: 2) { self.liveInk.waiting.coming?.asked != nil }
+        XCTAssertEqual(closed, ["clickedAway click-outside"])
+        XCTAssertEqual(stored.last, "the box scrolls")
+        inFront = []
+        comeForward(page.pid)
+        waitForField(on: a)
+        XCTAssertNil(liveInk.waiting.notice)
+
+        liveInk.closeField()
+        mayInk = false
+        liveInk.goTo(a)
+        runTheMainQueueBlocksDue(within: 0.2)
+        XCTAssertEqual(closed.count, 1)
+        XCTAssertEqual(stored.last, "the box scrolls")
+    }
+
     func testAChosenCommentWaitsForWordsStillComingAndIsNotSentWithThem() throws {
         let note = try write("make it blue")
         try goOnWriting("", in: note)

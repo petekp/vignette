@@ -159,7 +159,7 @@
 - "Click outside" detection goes through `OutsideClick`. A plain global mouse monitor also
   reports clicks on this app's own floating windows, so the topmost window under the cursor is
   checked first. The stack and the annotator each own one; its token never leaves that
-  file. A click outside has one owner, so nothing rests on the order in which `GlobalEvents` calls
+  file. `OutsideClick.leave` runs the one that is on, for a comment chosen in the menu. A click outside has one owner, so nothing rests on the order in which `GlobalEvents` calls
   two watches. While the corner is the stack, only the stack's watch runs: the annotator
   starts none (`show(watchesClickOutside:)`), and the stack's dismissal takes the editor down with
   the column. The run then ends as `clickedAway` (`DismissReason.runEnding`), so the focus goes back

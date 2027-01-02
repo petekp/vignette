@@ -88,7 +88,7 @@ extension LiveInk {
     private static let comingLimit: CFTimeInterval = 3
     /// How long its app has to take the keys once the window can be seen, before the field takes them anyway.
     private static let activationLimit: CFTimeInterval = 0.6
-    /// How long the stack or the annotator has to close, as the press on the menu bar makes it.
+    /// How long the stack or the annotator has to close.
     private static let screenLimit: CFTimeInterval = 1
 
     /// The comments out of sight, by number.
@@ -122,7 +122,8 @@ extension LiveInk {
             guard !mayInk() else { return askForward(coming.pin) }
             guard let by = coming.screenFreeBy else {
                 waiting.coming?.screenFreeBy = now + Self.screenLimit
-                return lookAgain(after: Self.screenLimit)
+                lookAgain(after: Self.screenLimit)
+                return leaveScreenshots(for: coming.pin)
             }
             return now < by ? () : leaveComing("the stack or the annotator is up", saying: Self.screenTaken)
         }
@@ -165,6 +166,13 @@ extension LiveInk {
             windows.letGo(of: coming.pin)
             openChosen(coming.pin)
         }
+    }
+
+    /// Closes the stack or the annotator as a press outside does. It gives the keys back to the app the person was in, which would
+    /// then come over the comment's window, so that window's app is the one they go to.
+    private func leaveScreenshots(for id: Mark.ID) {
+        if let app = windows.tracked(under: id).flatMap({ NSRunningApplication(processIdentifier: $0.pid) }) { FocusReturn.shared.personWent(to: app) }
+        OutsideClick.leave()
     }
 
     private func askForward(_ id: Mark.ID) {

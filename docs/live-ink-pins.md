@@ -71,7 +71,8 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   - A pin that something still covers stays closed, and a notice says what it is behind. Under a panel over every app's windows, or a sheet of
     its own window, the notice comes at once, and under another window after 3 s (`LiveWindows.cover`).
   - When the person goes to another app meanwhile, the field stays closed without a notice.
-  - While the stack or the annotator is up, no window is asked forward. They have 1 s to close, since the press on the menu bar closes them.
+  - While the stack or the annotator is up, no window is asked forward. Choosing the pin closes them the way a press outside does
+    (`OutsideClick.leave`), and they have 1 s. On macOS 27 the press on the menu bar icon has closed them already.
   - Words still coming from speech go first, since they can send every pin in sight.
   - The field stays closed when the pin is not in sight within 3 s, when the stack or the annotator stays up, when another app came forward, and
     when a field by the pointer has words, which no pin would keep. A notice by the pointer then says why (`leaveComing`). It needs none when the
