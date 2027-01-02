@@ -17,7 +17,7 @@ struct LiveCommentHistory {
         /// It where `other` is.
         fileprivate func placed(as other: Comment) -> Comment {
             var moved = self
-            (moved.pin.mark, moved.pin.window, moved.pin.origin) = (other.pin.mark, other.pin.window, other.pin.origin)
+            (moved.pin.mark, moved.pin.window, moved.pin.origin, moved.pin.isAtEdge) = (other.pin.mark, other.pin.window, other.pin.origin, other.pin.isAtEdge)
             return moved
         }
         fileprivate var said: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -43,7 +43,8 @@ struct LiveCommentHistory {
         }
 
         mutating func go(on comment: Comment) {
-            if !Self.isDeletion(from: last.words, to: comment.words) { beforeDeleting = comment }
+            let isSame = comment.words == last.words
+            if !isSame, !Self.isDeletion(from: last.words, to: comment.words) { beforeDeleting = comment }
             last = comment
         }
 

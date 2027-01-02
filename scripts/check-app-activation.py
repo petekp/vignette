@@ -53,6 +53,9 @@ ALLOWED = {
     "AppDelegate.swift": (4,
         "the Open action opens the chosen screenshots in their app; the menu opens the screenshot "
         "folder, the log, and System Settings at Files and Folders; each is the person's own request"),
+    "LiveWindows+Forward.swift": (2,
+        "brings forward the window of a live comment the person chose in the menu, with its app, and opens the app again "
+        "when macOS did not bring the window back from the Dock or another Space"),
     "SessionShowing.swift": (1,
         "Show session on a live ink note card whose session waits on the person brings forward that "
         "session's Herdr window or terminal app, or its agent's app; the person pressed it"),

@@ -21,20 +21,21 @@ extension LiveInk {
             if !leavesItSelected.contains(key.keyCode) { selectBox(nil) }
             return false
         }
-        guard boxes.drag == nil, let room = room(for: id), let place = boxPin(id)?.pin.place else { return true }
+        guard boxes.drag == nil, let room = room(for: id), let own = boxPin(id)?.pin.place, let place = boxPlace(id) else { return true }
         let points: CGFloat = held.contains(.shift) ? 10 : 1
         let next = LiveBoxDrag.nudged(place, by: CGVector(dx: step.dx * points, dy: step.dy * points), resizing: held.contains(.option), in: room)
         guard next != place else { return true }
         let now = CACurrentMediaTime()
         // Keys pressed one after another are one step of Undo.
         let goesOn = boxes.arrows.map { $0.id == id && now - $0.last < 1 } ?? false
-        if !goesOn { rememberPlace(place, of: id) }
+        if !goesOn { rememberPlace(own, of: id) }
         boxes.arrows = (id, now)
         var motion = boxes.motions[id] ?? LiveBoxMotion()
         motion.isReduced = Settings.shared.motionScale == 0
         motion.jumped(by: LiveBoxSides(from: next, to: place))
         boxes.motions[id] = motion
         makeRoomForLight(of: id, in: room)
+        stayWhereMoved(id)
         putBox(id, at: next)
         boxes.pictureDue(for: id) { [weak self] in self?.takePictureOfMoved() }
         return true
@@ -63,23 +64,18 @@ extension LiveInk {
         boxes.lastTick = time
         boxes.meter.add(time)
         followHand(at: time)
-        let markStyle = Settings.shared.data.ui.markStyle, edge = note?.shownPlace?.edge
+        let edge = note?.shownPlace?.edge
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (id, var motion) in boxes.motions {
-            guard let (pin, _) = boxPin(id) else {
+            guard let place = boxPlace(id) else {
                 boxes.motions[id] = nil
                 continue
             }
             motion.isReduced = Settings.shared.motionScale == 0
-            motion.step(dt: dt, at: pin.place, edge: notePlace?.anchor == id ? edge : nil)
+            motion.step(dt: dt, at: place, edge: notePlace?.anchor == id ? edge : nil)
             boxes.motions[id] = motion
-            var noteMoved = windows.draw(id, look: motion.look, noteBehind: motion.behind, markStyle: markStyle)
-            for surface in surfaces {
-                guard let mark = surface.marks.first(where: { $0.id == id }) else { continue }
-                if surface.overlay.marks.put(mark, look: motion.look, noteBehind: motion.behind, markStyle: markStyle) { noteMoved = true }
-            }
-            if noteMoved { windows.noteMovedAt = CACurrentMediaTime() }
+            drawBox(id)
         }
         CATransaction.commit()
         guard boxes.drag == nil, boxes.motions.values.allSatisfy(\.isAtRest) else { return }
@@ -90,6 +86,21 @@ extension LiveInk {
         InkClock.shared.onTick(boxes, nil)
         boxes.lastTick = nil
         boxes.meter.rest()
+    }
+
+    /// Draws box `id` where its motion has it now, and its field beside it.
+    func drawBox(_ id: Mark.ID) {
+        guard let motion = boxes.motions[id] else { return }
+        let markStyle = Settings.shared.data.ui.markStyle
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        var noteMoved = windows.draw(id, look: motion.look, noteBehind: motion.behind, markStyle: markStyle)
+        for surface in surfaces {
+            guard let mark = surface.marks.first(where: { $0.id == id }) else { continue }
+            if surface.overlay.marks.put(mark, look: motion.look, noteBehind: motion.behind, markStyle: markStyle) { noteMoved = true }
+        }
+        CATransaction.commit()
+        if noteMoved { windows.noteMovedAt = CACurrentMediaTime() }
     }
 
     private func followHand(at time: CFTimeInterval) {

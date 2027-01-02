@@ -14,6 +14,7 @@ These are the checks for a change to live ink. Its rules are in `docs/live-ink.m
   `Tests/LiveInkUndoTests.swift` what an Undo does to the pins, their marks and the field.
   `Tests/LiveBoxTests.swift` holds where a dragged box goes, whose press it is and how it moves, and
   `Tests/LiveInkBoxTests.swift` a drag in live ink: its words, its steps of Undo, and a window that closed.
+  `Tests/LiveInkWaitingTests.swift` holds which comments count as out of sight, how the menu lists them, and when a chosen one opens or says why not. Its window list is a stand-in.
   `Tests/LiveCapturedInkTests.swift` holds which picture stands in after a move.
   `Tests/LivePacketPinsTests.swift` holds how pins are drawn and named in what an ask sends.
   `Tests/SentPinsFlightTests.swift` holds how a sent comment's pin moves on its way, straight or round its card.

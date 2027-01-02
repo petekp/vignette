@@ -18,7 +18,7 @@ extension LiveInk {
         if boxes.tap == nil, boxes.mayAskForTap(at: CACurrentMediaTime()) { startBoxTap() }
         let watch = LiveBoxTap.Watch(boxes: shown, popovers: popoversInSight(), ownWindows: Self.windowsThatTakePresses(),
                                      ownTitled: Self.numbers(of: LiveWindows.titledWindows()),
-                                     screens: StateReport.screenFrames, visible: NSScreen.screens.map { StateReport.flipped($0.visibleFrame) })
+                                     screens: StateReport.screenFrames, visible: StateReport.visibleFrames)
         guard watch != boxes.watch else { return }
         boxes.watch = watch
         boxes.tap?.watch(watch)
@@ -81,7 +81,7 @@ extension LiveInk {
     /// The unsent comments a press can take hold of: the open one first, then the newest.
     private func boxesInSight() -> [LiveBox] {
         let away = waitingPins.union(flyingBack), style = Settings.shared.data.ui.markStyle.pin
-        let marks = Dictionary(shownMarks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let marks = Dictionary(drawnMarks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let open = note?.isShown == true ? notePlace?.anchor : nil
         let newestFirst = pins.unsent.reversed().filter { !away.contains($0.id) }
         return (newestFirst.filter { $0.id == open } + newestFirst.filter { $0.id != open }).compactMap { entry in
@@ -173,9 +173,9 @@ extension LiveInk {
         selectBox(clicks == 2 && wasSelected ? nil : id)
         self.point(at: (id, part))
         if boxes.showsResize { cursor.keepAsKeysCome() }
-        guard let room = room(for: id), let (pin, origin) = boxPin(id) else { return }
+        guard let room = room(for: id), let (pin, origin) = boxPin(id), let place = boxPlace(id) else { return }
         let grab = CGPoint(x: point.x - origin.x, y: point.y - origin.y)
-        boxes.drag = LiveBoxHand.Drag(id: id, drag: LiveBoxDrag(part: part, start: pin.place, grab: grab, room: room), origin: origin)
+        boxes.drag = LiveBoxHand.Drag(id: id, drag: LiveBoxDrag(part: part, start: place, grab: grab, room: room), from: pin.place, origin: origin)
         makeRoomForLight(of: id, in: room)
         stepBoxes()
     }
@@ -273,7 +273,7 @@ extension LiveInk {
     }
 
     func drag(to point: CGPoint) {
-        guard var drag = boxes.drag, let (pin, origin) = boxPin(drag.id) else { return }
+        guard var drag = boxes.drag, let (pin, origin) = boxPin(drag.id), let now = boxPlace(drag.id) else { return }
         // Its window went from under the hand.
         guard origin == drag.origin else { return endDrag() }
         let local = CGPoint(x: point.x - origin.x, y: point.y - origin.y)
@@ -286,7 +286,8 @@ extension LiveInk {
             selectBox(drag.id)
             motion = boxes.motions[drag.id] ?? motion
             motion.isLifted = drag.movesAll
-            motion.jumped(by: LiveBoxSides(from: to.place, to: pin.place))
+            motion.jumped(by: LiveBoxSides(from: to.place, to: now))
+            stayWhereMoved(drag.id)
         }
         motion.isReduced = Settings.shared.motionScale == 0
         motion.give = motion.isReduced ? .zero : to.give
@@ -307,13 +308,14 @@ extension LiveInk {
         guard drag.isMoving else { return }
         var motion = boxes.motions[drag.id] ?? LiveBoxMotion()
         motion.isLifted = false
-        let start = drag.drag.start, now = boxPin(drag.id)?.pin.place ?? start
-        if puttingBack { motion.jumped(by: LiveBoxSides(from: start, to: now)) } else { motion.letGo() }
+        let now = boxPlace(drag.id) ?? drag.drag.start
+        if puttingBack { motion.jumped(by: LiveBoxSides(from: drag.from, to: now)) } else { motion.letGo() }
         boxes.motions[drag.id] = motion
         if puttingBack {
-            putBox(drag.id, at: start)
-        } else if now != start, room(for: drag.id) != nil {
-            rememberPlace(start, of: drag.id)
+            if drag.from != drag.drag.start { windows.atEdge = drag.id }
+            putBox(drag.id, at: drag.from)
+        } else if now != drag.from, room(for: drag.id) != nil {
+            rememberPlace(drag.from, of: drag.id)
         }
         boxes.pictureDue(for: drag.id) { [weak self] in self?.takePictureOfMoved() }
         Log.write("[live-ink] box \(puttingBack ? "put back" : drag.movesAll ? "moved" : "resized") pin=\(pins.entry(drag.id)?.number ?? 0)")
@@ -333,7 +335,7 @@ extension LiveInk {
 
     /// An Undo puts box `id` back at `place`.
     func putBoxBack(_ id: Mark.ID, at place: Pin.Place) {
-        guard let room = room(for: id), let now = boxPin(id)?.pin.place else { return }
+        guard let room = room(for: id), let now = boxPlace(id) else { return }
         // Its window may be smaller now.
         let place = LiveBoxDrag.fitted(place, in: room)
         boxes.motions[id, default: LiveBoxMotion()].jumped(by: LiveBoxSides(from: place, to: now))

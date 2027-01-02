@@ -62,9 +62,9 @@ class LiveInkListeningCase: XCTestCase {
         return transcriber
     }
 
-    func openNote(on pin: Mark.ID?, sessions: [AgentDestination]? = []) -> LiveNotePopover {
+    func openNote(on pin: Mark.ID?, sessions: [AgentDestination]? = [], mayInk: @escaping () -> Bool = { true }) -> LiveNotePopover {
         liveInk.stopListening()
-        liveInk = LiveInk(mayInk: { true })
+        liveInk = LiveInk(mayInk: mayInk)
         standIns.forEach { $0.end() }
         standIns = []
         liveInk.transcriberForHold = { [weak self] in (try? self?.standIn()).map { .success($0) } }

@@ -135,7 +135,8 @@ extension LiveInk {
     }
 
     /// The windows over every app's that the field waits for before it takes the keys (`LiveMenus.awaited`).
-    func windowsToAwait(among windows: [LiveMenus.Window] = LiveMenus.windowsOverApps()) -> [LiveMenus.Window] {
+    func windowsToAwait(among windows: [LiveMenus.Window]? = nil) -> [LiveMenus.Window] {
+        let windows = windows ?? LiveMenus.windowsOverApps(in: self.windows.reader.onScreen())
         guard !windows.isEmpty else { return [] }
         let pins = ink.flatMap { [$0.shapeExtent, $0.askedExtent()].compactMap { $0 } }
         let awaited = LiveMenus.awaited(windows, withoutMenu: menuLook?.withoutMenu ?? [], over: pins)

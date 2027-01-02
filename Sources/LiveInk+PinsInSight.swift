@@ -22,9 +22,9 @@ extension LiveInk {
     func followPinsInSight() {
         guard press == nil else { return }
         let away = pinsAway
-        guard away != pinsAwayBefore else { return }
-        let changed = pins.comeBack(pinsAwayBefore.subtracting(away), waiting: away)
-        pinsAwayBefore = away
+        guard away != waiting.pins else { return }
+        let changed = pins.comeBack(waiting.pins.subtracting(away), waiting: away)
+        waiting.pins = away
         for entry in changed {
             for surface in surfaces {
                 for index in surface.marks.indices where surface.marks[index].id == entry.id { surface.marks[index].livePin?.number = entry.number }

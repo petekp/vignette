@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
 
     var statusItem: NSStatusItem?
     let statusDot = StatusDot()
+    let statusCount = StatusCount()
     let menuBarIntro = MenuBarIntro()
     var updater: Updater?
     var watcher: ScreenshotWatcher?
@@ -31,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     private var modifierTap: ModifierTap?
     let thumbnail = ThumbnailController()
     let annotator = AnnotationController()
-    private lazy var liveInk = LiveInk(mayInk: { [weak self] in !(self?.thumbnail.holdsScreen ?? true) })
+    lazy var liveInk = LiveInk(mayInk: { [weak self] in !(self?.thumbnail.holdsScreen ?? true) })
     let settingsWindow = SettingsWindowController()
     /// Whether the Settings window is showing live ink's one-time offer.
     var liveInkOfferOpen = false
@@ -109,6 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         connectAnnotator()
         thumbnail.onTakesScreen = { [weak self] in self?.liveInk.standAside() }
         connectSessions(to: liveInk)
+        liveInk.waiting.onCount = { [weak self] in self?.showWaitingCount() }
         annotator.onTakesEvents = { [weak self] opening in self?.thumbnail.annotatorTakesEvents(opening) }
         annotator.onFinished = { [weak self] shot, drawing in self?.finishAnnotation(shot, drawing) }
         annotator.onClosed = { [weak self] in self?.thumbnail.annotationEnded($0, $1) }
@@ -197,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         if new.liveInk != old.liveInk { liveInk.setOn(new.liveInk) }
         if new.liveInk { liveInkOfferOpen = false; if !new.liveInkOffered { settings.update { $0.liveInkOffered = true } } }
         if new.liveInkChord != old.liveInkChord { liveInk.takeChord() }
-        if new.hideMenuBarIcon != old.hideMenuBarIcon { updateStatusItem(); showStatusDot() }
+        if new.hideMenuBarIcon != old.hideMenuBarIcon { updateStatusItem(); showStatusDot(); showWaitingCount() }
         if new.launchAtLogin != old.launchAtLogin { applyLoginItem() }
     }
 
@@ -452,7 +454,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
             "appleThumbnail": settings.data.appleThumbnail, "recentCount": settings.data.recentCount, "hotkey": settings.data.recentHotkey, "debug": settings.data.debug,
             "launchAtLogin": settings.data.launchAtLogin, "loginItem": LoginItem.status,
             "update": updater?.stateJSON as Any,
-            "menuBarIcon": statusItem == nil ? "off" : visibleStatusButton == nil ? "not showing" : "showing",
+            "menuBarIcon": statusItem == nil ? "off" : visibleStatusButton == nil ? "not showing" : "showing", "menuBarCount": statusCount.count,
             "agentSkill": ["setting": settings.data.agentSkill, "installed": installedPluginRoots()] as [String: Any],
         ] as [String: Any]
         report.sections["annotator"] = annotator.stateJSON
@@ -476,29 +478,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
     }
 
     // MARK: Status item
-
-    private func updateStatusItem() {
-        if settings.data.hideMenuBarIcon {
-            if let item = statusItem { NSStatusBar.system.removeStatusItem(item) }
-            statusItem = nil
-            return
-        }
-        guard statusItem == nil else { return }
-        // On a crowded menu bar macOS drops a new item into the space under the notch, where it is
-        // invisible. Seed a spot near the right edge once; after that macOS remembers where the user drags it.
-        let positionKey = "NSStatusItem Preferred Position \(Identity.statusItemAutosaveName)"
-        if UserDefaults.standard.object(forKey: positionKey) == nil { UserDefaults.standard.set(80, forKey: positionKey) }
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.autosaveName = NSStatusItem.AutosaveName(Identity.statusItemAutosaveName)
-        let image = NSImage(named: "MenuBarIcon")
-        image?.isTemplate = true
-        image?.accessibilityDescription = Identity.name
-        item.button?.image = image
-        let menu = NSMenu()
-        menu.delegate = self
-        item.menu = menu
-        statusItem = item
-    }
 
     /// What setup reads from this Mac and asks of it. `protectedArea` names the folder macOS will ask
     /// about, or is nil when it won't.
@@ -595,6 +574,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, Actions {
         menu.removeAllItems()
         let shortcut = HotKeySpec.parse(settings.data.recentHotkey)
 
+        addWaitingComments(to: menu)
         MainMenu.addSettings(to: menu, action: #selector(openSettings))
         let liveInkItem = NSMenuItem(title: "Live Ink", action: #selector(toggleLiveInk), keyEquivalent: "")
         liveInkItem.state = settings.data.liveInk ? .on : .off

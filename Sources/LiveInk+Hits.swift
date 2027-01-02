@@ -14,7 +14,7 @@ extension LiveInk {
     func hit(at point: CGPoint) -> Hit? {
         let showing = LiveWindows.windows(showingAt: point)
         let onSurface = surfacesInSight.first { $0.overlay.globalFrame.contains(point) }?.marks ?? []
-        let marks = windows.marks.filter { $0.shown && showing.contains($0.window) }.map(\.mark) + onSurface
+        let marks = windows.marks.filter { $0.shown && showing.contains($0.window) }.map { drawn($0.mark) } + onSurface
         let markStyle = Settings.shared.data.ui.markStyle
         if let index = Self.pinHit(at: point, in: marks, markStyle: markStyle) {
             return pins.entry(marks[index].id).map(Hit.unsent) ?? .sent

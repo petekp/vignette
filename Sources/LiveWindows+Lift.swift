@@ -126,7 +126,7 @@ extension LiveWindows {
     func lower(_ window: Tracked) {
         // Read now, since `onScreen` is as old as the last tick, and before the level drops: until it is ordered, the
         // overlay may be behind its window.
-        let isOnScreen = WindowList.describe([window.id]).first?[kCGWindowIsOnscreen as String] as? Bool == true
+        let isOnScreen = reader.describe([window.id]).first?[kCGWindowIsOnscreen as String] as? Bool == true
         window.lift = nil
         window.overlay.level = window.host?.level ?? .normal
         orderChanged()

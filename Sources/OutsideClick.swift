@@ -9,6 +9,14 @@ import AppKit
 @MainActor
 final class OutsideClick {
     private var monitor: Any?
+    /// What each watch that is on does at a press outside.
+    private static var handlers: [ObjectIdentifier: () -> Void] = [:]
+
+    /// The person goes to another app's window without a press that a watch hears, as by a row of Vignette's own menu. macOS 15
+    /// does not report a press on Vignette's menu bar icon to it, and macOS 27 does.
+    static func leave() {
+        for handler in Array(handlers.values) { handler() }
+    }
 
     /// Starts watching, replacing whatever this holder was watching.
     ///
@@ -19,6 +27,7 @@ final class OutsideClick {
     func start(settling: TimeInterval = 0, _ handler: @escaping () -> Void) {
         stop()
         let watching = Date().addingTimeInterval(settling)
+        Self.handlers[ObjectIdentifier(self)] = handler
         monitor = GlobalEvents.shared.add(matching: [.leftMouseDown, .rightMouseDown]) { event in
             if Date() < watching { return }
             let number = NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0)
@@ -58,5 +67,6 @@ final class OutsideClick {
     func stop() {
         if let monitor { GlobalEvents.shared.remove(monitor) }
         monitor = nil
+        Self.handlers[ObjectIdentifier(self)] = nil
     }
 }

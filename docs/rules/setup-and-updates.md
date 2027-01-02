@@ -162,6 +162,11 @@
   without the bounce. The icon swaps with Core Animation's own fade (`CATransition`), which does not spring. All of it
   scales with `ui.motion` and is instant under Reduce Motion. A dot wanted again mid-exit reverses
   from where it is drawn (`springDot`), and is removed from the button only when its exit ends.
+- The number beside the icon is how many live comments wait out of sight (`StatusCount.swift`, `docs/live-ink-pins.md`), and can show with the dot.
+  It is a label in `NSFont.menuBarFont`, since macOS draws the same text thinner in a template image. Its baseline is where macOS puts a title's.
+  The item's width springs with it, and the room is drawn into the button's image, which the button centres. So the icon and the number keep
+  their places from the item's left edge. A part held at the right edge swings, since macOS shows a new width some frames late.
+  Both the dot and the number spring through `springOnStatusItem`. With Reduce Motion the number fades, and the width changes at once.
   Sparkle compares `CFBundleVersion`, which the build phase stamps with the commit count. So each
   release needs more commits behind it than the last, which a release cut from main has. Every
   download is checked against `SUPublicEDKey`. Its private key is in the

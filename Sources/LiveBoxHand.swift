@@ -7,6 +7,8 @@ final class LiveBoxHand {
     struct Drag {
         let id: Mark.ID
         let drag: LiveBoxDrag
+        /// The box's own place as the drag began. It is drawn elsewhere while it is shown at an edge (`LiveInk.showAtEdge`).
+        let from: Pin.Place
         /// Where the points of `drag` are counted from.
         let origin: CGPoint
         /// The press moved far enough to be a drag.

@@ -204,7 +204,7 @@ final class LiveWindowsLiftTests: XCTestCase {
             [kCGWindowNumber as String: id, kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
              kCGWindowBounds as String: frame.dictionaryRepresentation]
         }
-        func covers(_ window: [String: Any]) -> Bool { !LiveWindows.covers(in: [window], own: 1, ownTitled: [6], screens: [screen]).isEmpty }
+        func covers(_ window: [String: Any]) -> Bool { !LiveWindows.hiding(in: [window], own: 1, ownTitled: [6], screens: [screen]).isEmpty }
         XCTAssertTrue(covers(window(1, over)))
         XCTAssertTrue(covers(window(2, screen)), "an app in full screen")
         XCTAssertTrue(covers(window(3, layer: 3, over)))
@@ -252,6 +252,7 @@ final class LiveWindowsLiftTests: XCTestCase {
     func testACommentOnAWindowOpenedAgainWhileItsPopoverClosesTurnsThatOneRound() throws {
         let liveInk = LiveInk(mayInk: { true }), host = titled(.normal), id = UUID(), style = UITweaks().markStyle
         let tracked = track(id, on: host, in: liveInk.windows)
+        liveInk.windows.reader.onScreen = { WindowList.describe([tracked.id]) }
         defer { [tracked.overlay, host].forEach { $0.close() } }
         XCTAssertNotEqual(tracked.frame.origin, .zero)
         let pin = LivePin(number: 1, at: .point(CGPoint(x: 60, y: 60)), on: CGRect(origin: .zero, size: tracked.frame.size), markStyle: style)

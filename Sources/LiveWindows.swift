@@ -21,7 +21,11 @@ final class LiveWindows {
     var noteMovedAt: CFTimeInterval = 0
     /// The unsent pins on windows on the screen that the person cannot see, at the last look (`lookForCovered`).
     var covered: Set<Mark.ID> = []
+    /// Where the window list comes from.
+    var reader = WindowReader()
     var lastCoverLook: CFTimeInterval = 0
+    /// The pin drawn at the edge its place is past (`LiveInk.showAtEdge`), which stays in sight as its window changes size.
+    var atEdge: Mark.ID? { didSet { if let oldValue, oldValue != atEdge { placed(oldValue).map { fitMarks($0.window) } } } }
     /// The rect a mark draws in, its stroke, edge and shadows included, in the mark's own coordinates.
     var drawnExtent: ((Mark) -> CGRect?)?
 
@@ -87,6 +91,7 @@ final class LiveWindows {
         var moved = false
         /// Accessibility says when it moves.
         var tellsOfMoves = false
+        var element: AXUIElement?
 
         init(id: CGWindowID, pid: pid_t, app: String?, frame: CGRect, host: NSWindow?, overlay: WindowOverlay = WindowOverlay()) {
             self.id = id
@@ -103,6 +108,8 @@ final class LiveWindows {
     struct Placed {
         /// In points from the window's top-left.
         var mark: Mark
+        /// Where it is drawn instead, for as long as its field is open and its own place is past an edge (`LiveInk.showAtEdge`).
+        var drawnAt: Pin.Place?
         /// The rect it draws in (`drawnExtent`), in the same coordinates, which the overlay covers.
         var extent: CGRect?
         /// Its point is past the window's edge, after the window shrank: hidden until the window grows
@@ -161,7 +168,7 @@ final class LiveWindows {
     /// Takes the styles' sizes again, after a tweak changed them.
     func restyle() {
         for window in windows.values {
-            for index in window.pins.indices { window.pins[index].extent = drawnExtent?(window.pins[index].mark) }
+            for index in window.pins.indices { window.pins[index].extent = drawnExtent?(window.pins[index].drawn) }
             fitOverlay(window)
         }
     }
@@ -242,23 +249,9 @@ final class LiveWindows {
     func show(markStyle: MarkStyle, textStyle: TextStyle, drawingOn: Set<Mark.ID>, heldBack: Set<Mark.ID> = [],
               pulsing: Set<Mark.ID>, failed: Set<Mark.ID> = [], finishing: [Mark.ID: LiveMarksLayer.Finish] = [:], overDark: Set<Mark.ID> = []) {
         for window in windows.values {
-            window.overlay.marks.show(window.pins.map(\.mark), markStyle: markStyle, textStyle: textStyle,
+            window.overlay.marks.show(window.pins.map(\.drawn), markStyle: markStyle, textStyle: textStyle,
                                       drawingOn: drawingOn, heldBack: heldBack, pulsing: pulsing, failed: failed, finishing: finishing, overDark: overDark)
             fadeOutUndrawn(window)
-        }
-    }
-
-    var stateJSON: [[String: Any]] {
-        windows.values.sorted { $0.id < $1.id }.map { window in
-            [
-                "id": Int(window.id),
-                "app": window.app ?? NSNull(),
-                "frame": [window.frame.minX, window.frame.minY, window.frame.width, window.frame.height].map { Int($0.rounded()) },
-                "onScreen": window.onScreen,
-                "overlay": StateReport.topLeft(window.overlay.frame, primaryHeight: StateReport.primaryHeight),
-                "reorders": window.reorders,
-                "marks": window.pins.count,
-            ]
         }
     }
 
@@ -318,7 +311,7 @@ final class LiveWindows {
     func fitMarks(_ window: Tracked) {
         var hid = Set<Mark.ID>(), back = Set<Mark.ID>()
         for index in window.pins.indices {
-            let outside = !Self.fits(window.pins[index].mark, in: window.frame.size)
+            let pin = window.pins[index], outside = pin.mark.id != atEdge && !Self.fits(pin.drawn, in: window.frame.size)
             guard outside != window.pins[index].outside else { continue }
             window.pins[index].outside = outside
             if outside { hid.insert(window.pins[index].mark.id) } else { back.insert(window.pins[index].mark.id) }

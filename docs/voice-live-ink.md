@@ -47,6 +47,28 @@ The menu bar menu names the switch as the Live Ink tab does.
 
 *agent* is the note's target, Claude or Codex, and *other* is the agent that is not.
 
+## The comments out of sight
+
+They head the menu bar menu while there are any (`WaitingComment`).
+
+| Where | Words |
+| --- | --- |
+| The heading, and VoiceOver on the icon after Vignette's name (`heading`) | 1 unsent comment out of sight / 2 unsent comments out of sight |
+| A comment's row | Its words. Under them: On *window's title*, then the reason, as in "On Price list, behind Notes" |
+| The row of a comment with no words | Its window's title, or else its app. Under it: No words yet, then the reason |
+| The reason, for a window on the screen (`LiveWindows.whyHidden`) | behind *app* / behind another window / past the window's edge / past the screen's edge |
+| The row of a comment on no window, in place of the window | On another Space |
+
+Choosing a row opens its comment. When it can't, a notice by the pointer says why (`LiveInk.leaveComing`).
+
+| When | Words |
+| --- | --- |
+| The stack or the annotator stayed up (`screenTaken`) | Your screenshots are open. You can close them and choose the comment again. |
+| Something still covers it (`notice(hidden:)`) | The comment is behind *app*. You'll see it once that window is out of the way. / The comment is behind another window. You'll see it once that window is out of the way. |
+| Nothing of its window is on a screen (`whyNotOpened`) | The comment's window is off the screen. You'll see it once you move the window. |
+| Its window didn't come back to the screen | *app*'s window didn't come forward. You can open it to see the comment. |
+| Neither its window nor its app is known | Vignette couldn't bring the comment into sight. You can choose it again. |
+
 ## Codex's sign-in
 
 Codex answers live ink on a Codex home of Vignette's own, which signs in once through Codex's

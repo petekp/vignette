@@ -402,6 +402,7 @@ extension LiveInk {
     func takeBackPins(openingField: Bool) {
         keepWords()
         pins.giveBack(asks.noteInk, openingField: openingField)
+        if openingField, let open = pins.open { showAtEdge(open) }
         takeBackPicture()
         if openingField {
             showNote()
