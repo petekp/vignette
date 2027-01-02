@@ -13,7 +13,7 @@ extension LiveInk {
     /// window shows its own place again.
     func showAtEdge(_ id: Mark.ID) {
         guard let place = windows.placeAtEdge(of: id) else { return }
-        waiting.atEdge = id
+        windows.atEdge = id
         // It was out of sight, so what was left of its last motion is over.
         boxes.motions[id] = nil
         draw(id, at: place, from: Self.comesInFrom)
@@ -22,11 +22,15 @@ extension LiveInk {
 
     /// The main run loop asks before each wait, so the marker goes along as its window moves or grows.
     func followEdge() {
-        guard let id = waiting.atEdge else { return }
+        letGoOfPictures()
+        guard let id = windows.atEdge else { return }
         let isOpen = pins.open == id && pins.entry(id) != nil && !pins.isSent(id)
-        if !isOpen { waiting.atEdge = nil }
+        if !isOpen { windows.atEdge = nil }
         draw(id, at: isOpen ? windows.placeAtEdge(of: id) : nil)
     }
+
+    /// The person moved comment `id`, so what they gave it is its own place now.
+    func stayWhereMoved(_ id: Mark.ID) { if windows.atEdge == id { windows.atEdge = nil } }
 
     /// Draws comment `id` at `place`, or with nil at its own. It goes there from where it is drawn now, or from no further than
     /// `most` away.
@@ -47,7 +51,7 @@ extension LiveInk {
     func boxPlace(_ id: Mark.ID) -> Pin.Place? { windows.drawnPlace(of: id) ?? boxPin(id)?.pin.place }
 
     /// `mark`, in global top-left points, where it is drawn.
-    func drawn(_ mark: Mark) -> Mark { mark.id == waiting.atEdge ? windows.drawnMark(mark.id) ?? mark : mark }
+    func drawn(_ mark: Mark) -> Mark { mark.id == windows.atEdge ? windows.drawnMark(mark.id) ?? mark : mark }
 
     /// The marks on screen now, each where it is drawn.
     var drawnMarks: [Mark] { shownMarks.map(drawn) }

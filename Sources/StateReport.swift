@@ -34,6 +34,9 @@ struct StateReport {
         return NSScreen.screens.map { fromTopLeft($0.frame, primaryHeight: height) }
     }
 
+    /// What the menu bar and the Dock leave of every screen, in global top-left points.
+    static var visibleFrames: [CGRect] { NSScreen.screens.map { flipped($0.visibleFrame) } }
+
     /// The screen holding `point`, in global top-left points.
     static func screen(at point: CGPoint) -> NSScreen? {
         let height = primaryHeight

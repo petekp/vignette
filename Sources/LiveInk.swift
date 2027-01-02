@@ -389,9 +389,7 @@ final class LiveInk {
         let newIDs = Set(fresh.map(\.id))
         // The pins were planned and captured as the last one was placed, while a menu under one was still
         // open; planned now, the menu would be gone from the picture.
-        let captured = isNew ? prepared.flatMap { prepared in
-            prepared.of.marks(for: asking, fresh: newIDs, windows: windowFrames(of: asking)).map { (ink: $0, prepared: prepared) }
-        } : nil
+        let captured = isNew ? pictureMade(of: asking, fresh: newIDs) : nil
         // Where they are in the picture, which the message says and the card draws.
         let person = captured?.ink ?? asking
         let plan = captured?.prepared.plan ?? picturePlan(for: about)

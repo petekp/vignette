@@ -18,7 +18,7 @@ extension LiveInk {
         if boxes.tap == nil, boxes.mayAskForTap(at: CACurrentMediaTime()) { startBoxTap() }
         let watch = LiveBoxTap.Watch(boxes: shown, popovers: popoversInSight(), ownWindows: Self.windowsThatTakePresses(),
                                      ownTitled: Self.numbers(of: LiveWindows.titledWindows()),
-                                     screens: StateReport.screenFrames, visible: NSScreen.screens.map { StateReport.flipped($0.visibleFrame) })
+                                     screens: StateReport.screenFrames, visible: StateReport.visibleFrames)
         guard watch != boxes.watch else { return }
         boxes.watch = watch
         boxes.tap?.watch(watch)
@@ -287,7 +287,7 @@ extension LiveInk {
             motion = boxes.motions[drag.id] ?? motion
             motion.isLifted = drag.movesAll
             motion.jumped(by: LiveBoxSides(from: to.place, to: now))
-            waiting.stayWhereMoved(drag.id)
+            stayWhereMoved(drag.id)
         }
         motion.isReduced = Settings.shared.motionScale == 0
         motion.give = motion.isReduced ? .zero : to.give
@@ -312,8 +312,8 @@ extension LiveInk {
         if puttingBack { motion.jumped(by: LiveBoxSides(from: drag.from, to: now)) } else { motion.letGo() }
         boxes.motions[drag.id] = motion
         if puttingBack {
+            if drag.from != drag.drag.start { windows.atEdge = drag.id }
             putBox(drag.id, at: drag.from)
-            if drag.from != drag.drag.start { waiting.atEdge = drag.id }
         } else if now != drag.from, room(for: drag.id) != nil {
             rememberPlace(drag.from, of: drag.id)
         }

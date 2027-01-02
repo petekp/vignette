@@ -56,7 +56,7 @@ extension LiveInk {
         // A mark that reaches onto a screen still here stays, with its part in the asks.
         let here = Set(marks.map(\.id))
         let offScreen = dropped.values.filter { !here.contains($0.id) }
-        let gone = Set(offScreen.map(\.id)).subtracting(keepOnScreen(offScreen))
+        let gone = Set(offScreen.map(\.id)).subtracting(keepOnScreen(offScreen, asWindowClosed: false))
         if !gone.isEmpty { run(asks.reduce(.removed(gone))); pinsLeft(gone) }
         bringOntoScreens()
         closeEmpty(fade: 0)
@@ -65,7 +65,7 @@ extension LiveInk {
 
     /// Marks that went with their window, given where they stood on the screen.
     func windowClosed(on marks: [Mark]) {
-        let kept = keepOnScreen(marks)
+        let kept = keepOnScreen(marks, asWindowClosed: true)
         if !kept.isEmpty {
             let taken = pins.forgetTaken(by: kept)
             if !taken.isEmpty { run(asks.reduce(.removed(taken))) }
@@ -79,8 +79,8 @@ extension LiveInk {
     }
 
     /// The pins `LivePins.staying` keeps stay where they stood when their window closes, or on the nearest screen
-    /// when their display goes, and the field keeps the keys. Answers which stayed.
-    private func keepOnScreen(_ marks: [Mark]) -> Set<Mark.ID> {
+    /// when their display goes, where the person can see them, and the field keeps the keys. Answers which stayed.
+    private func keepOnScreen(_ marks: [Mark], asWindowClosed: Bool) -> Set<Mark.ID> {
         keepWords()
         let owed = pinsOwedWords
         let staying = pins.staying(of: Set(marks.map(\.id)), asking: asks.askingFirst, owed: owed)
@@ -91,19 +91,20 @@ extension LiveInk {
         let hadKeys = note?.hasKeys == true
         let among = inking.isEmpty ? activeSurfaces() : inking
         for mark in marks where staying.contains(mark.id) {
-            let extent = Self.drawnExtent(of: mark, sizes: answerSizes) ?? .zero
-            let offset = Self.offset(moving: extent, ontoNearestOf: StateReport.screenFrames)
+            let offset = offsetIntoSight(of: mark)
             if offset != .zero { moved = true }
             let mark = LiveWindows.translated(mark, by: offset)
             if var place = notePlace, place.anchor == mark.id {
                 // The field's place was taken before its window or its box moved, and a field that is hidden has none on the screen.
-                place = (offset == .zero ? note?.shownPlace : nil) ?? firstPlace(beside: mark) ?? place
+                let fieldStays = offset == .zero && windows.atEdge != mark.id
+                place = (fieldStays ? note?.shownPlace : nil) ?? firstPlace(beside: mark) ?? place
                 place.anchor = mark.id
                 notePlace = place
             }
             if let home = home(of: mark, among: among) { add(mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle) }
         }
-        if moved { dropPrepared() } else { keepLastPicture(under: staying) }
+        staying.forEach(stayWhereMoved)
+        if moved, !asWindowClosed { dropPrepared() } else { keepLastPicture(under: staying) }
         showMarks()
         hangNote(takingKeys: hadKeys)
         if hadKeys { note?.takeKeys() }
@@ -112,14 +113,14 @@ extension LiveInk {
     }
 
     /// A mark on no window that a smaller screen left with no part on any screen moves the least way
-    /// back onto the screen of the first surface it is on, as macOS moves a window.
+    /// back into the part of a screen the person sees, as macOS moves a window.
     func bringOntoScreens() {
         let frames = StateReport.screenFrames
         var moves: [Mark.ID: CGVector] = [:]
         for surface in surfaces {
             for mark in surface.marks where moves[mark.id] == nil {
                 guard let extent = Self.drawnExtent(of: mark, sizes: answerSizes), !frames.contains(where: { $0.intersects(extent) }) else { continue }
-                moves[mark.id] = Self.offset(moving: extent, into: surface.overlay.globalFrame)
+                moves[mark.id] = Self.offset(moving: extent, intoNearestOf: StateReport.visibleFrames)
             }
         }
         guard !moves.isEmpty else { return }

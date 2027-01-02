@@ -63,8 +63,9 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   0.6 s after it is in sight (`openComingComment`). None of it sends or deletes a pin or changes its words:
   - A pin past an edge never changes its place. It is drawn at the nearest point of its window that shows for as long as its field is
     open (`LiveInk+PastEdge.swift`), and its field hangs from there. What it points at, its picture and its steps of Undo are those of its own
-    place. It goes back there as the field closes or Return sends it, and as soon as its window shows that place again. A drag or an arrow
-    key that moves it meanwhile is a move like any other, from its own place to where it was put.
+    place. It goes back there as the field closes or Return sends it, as soon as its window shows that place again, and as its window
+    closes, with the field beside it. A drag or an arrow key that moves it meanwhile is a move like any other, from its own place to where it
+    was put. Undo of a deletion there brings it back to its own place, unsent and out of sight.
   - A pin on no window is on another Space, and comes to the Space the person is on at once. macOS goes to no Space for it.
   - A pin that something still covers stays closed, and a notice says what it is behind. Under a panel over every app's windows, or a sheet of
     its own window, the notice comes at once, and under another window after 3 s (`LiveWindows.cover`).
@@ -82,13 +83,17 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   the person stops talking passes over that pin (`LiveInk.doneListening`).- An ask that fails gives its pins back too, and its failure hangs beside them. The field stays where it is and
   takes no keys, since the person may be typing elsewhere by then. A click on a pin opens it, and closing the
   failure leaves the pins.
-- When a window closes or its display goes, an unsent pin with words stays where it stood on the screen, or
-  on the nearest screen. So does the pin the field is on, and a pin whose ask is under way, since the ask may
+- When a window closes or its display goes, an unsent pin with words stays where it stood on the screen. Where the
+  menu bar or the Dock would hide all of it, or no screen is, it moves the least way into sight (`LiveInk.offsetIntoSight`). So does the pin the field is on, and a pin whose ask is under way, since the ask may
   give it back, and a pin whose final words are still on their way. The field keeps the keys if it had them. The window's other pins go.
 - The picture sent shows the pins where they were as it was taken. One taken as a pin was placed is sent only
   while the pins' windows stand where they stood then. A picture that shows a menu is sent even after a window
   moved, with the pins' places from that moment (`LiveCapturedInk`). So is the picture of a window that has closed
-  since, as long as the pins stayed where they stood.
+  since, as long as the pins stayed where they stood, or only came out from under the Dock.
+- A pin past its window's edge is sent with the last picture that showed its place, at that picture's size
+  (`LiveInk.lastPictureOfPlace`). Each unsent pin keeps at most one such picture (`waiting.pictures`), until it is sent or
+  deleted or a newer picture shows its place. Without one, or beside a pin that picture does not show, its words go
+  without its place.
 - Placing a pin reads the text of the page again. The reads run one at a time and off Swift's thread pool
   (`LivePacket.reading`).
 - Return waits while a pin it would send, take away or go on to is still to get its final words from speech

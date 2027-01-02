@@ -35,7 +35,7 @@ extension LiveInk {
         motion.jumped(by: LiveBoxSides(from: next, to: place))
         boxes.motions[id] = motion
         makeRoomForLight(of: id, in: room)
-        waiting.stayWhereMoved(id)
+        stayWhereMoved(id)
         putBox(id, at: next)
         boxes.pictureDue(for: id) { [weak self] in self?.takePictureOfMoved() }
         return true

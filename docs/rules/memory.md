@@ -25,6 +25,9 @@
   a pin, and the flight and the editor share one. The backdrop (`PinBackdrop`) and both gels
   (`PinGel`) hold it, so all of them let it go when the last pin goes or the annotator hides (`EditorPins.clear`). The
   marks take a second texture of at most 4,000,000 pixels, about 21 MB, for the part of the picture they cover.
+- Live ink keeps its newest picture, and the last one that showed the place of each unsent pin the newest doesn't show
+  (`waiting.pictures`, `docs/live-ink-pins.md`). Each is 4 bytes a pixel, about 20 MB for a 1400 by 900 pt window at 2x, and its
+  PNG. Pins in one picture share it. It goes as its last pin is sent or deleted, or a newer picture shows that place.
 - Every image decode honours the file's EXIF orientation flag, or the picture shows sideways. Decode with
   `CGImageSourceCreateThumbnailAtIndex` and `kCGImageSourceCreateThumbnailWithTransform: true`.
   `scripts/check-image-decodes.py`, run by `build.sh --test`, enforces it.

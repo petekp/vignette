@@ -24,6 +24,8 @@ final class LiveWindows {
     /// Where the window list comes from.
     var reader = WindowReader()
     var lastCoverLook: CFTimeInterval = 0
+    /// The pin drawn at the edge its place is past (`LiveInk.showAtEdge`), which stays in sight as its window changes size.
+    var atEdge: Mark.ID? { didSet { if let oldValue, oldValue != atEdge { placed(oldValue).map { fitMarks($0.window) } } } }
     /// The rect a mark draws in, its stroke, edge and shadows included, in the mark's own coordinates.
     var drawnExtent: ((Mark) -> CGRect?)?
 
@@ -309,7 +311,7 @@ final class LiveWindows {
     func fitMarks(_ window: Tracked) {
         var hid = Set<Mark.ID>(), back = Set<Mark.ID>()
         for index in window.pins.indices {
-            let outside = !Self.fits(window.pins[index].drawn, in: window.frame.size)
+            let pin = window.pins[index], outside = pin.mark.id != atEdge && !Self.fits(pin.drawn, in: window.frame.size)
             guard outside != window.pins[index].outside else { continue }
             window.pins[index].outside = outside
             if outside { hid.insert(window.pins[index].mark.id) } else { back.insert(window.pins[index].mark.id) }

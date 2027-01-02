@@ -23,6 +23,20 @@ struct LiveCapturedInk: Equatable {
         if !new.isDisjoint(with: ids) { isLastPicture = true }
     }
 
+    /// Whether the picture shows the place of pin `id` on `window`, which reached it then.
+    func showsPlace(of id: Mark.ID, on window: CGWindowID) -> Bool {
+        guard let then = windows[window], let mark = ink.first(where: { $0.id == id }) else { return false }
+        return then.contains(LiveWindows.point(of: mark))
+    }
+
+    /// The picture with `asked` alone, where it shows them, for an ask about a pin whose window no longer reaches its place.
+    /// Nil when it does not show every one of `fresh`, the pins no ask has been about.
+    func asLastPicture(of asked: [Mark], fresh: Set<Mark.ID>) -> LiveCapturedInk? {
+        var last = self
+        last.isLastPicture = true
+        return last.marks(for: asked, fresh: fresh, windows: [:]).map { LiveCapturedInk(ink: $0, new: fresh, windows: windows, showsMenu: false) }
+    }
+
     /// Whether the picture is of these pins, `fresh` being the ones no ask has been about. The last picture of
     /// something is also used when a pin has gone since, or another ask's pin has come.
     func isOf(_ asked: Set<Mark.ID>, fresh: Set<Mark.ID>) -> Bool {

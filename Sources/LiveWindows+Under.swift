@@ -23,7 +23,7 @@ extension LiveWindows {
     /// The window `id` until it closes, out of sight too.
     func existing(id: CGWindowID) -> Target? {
         if let window = windows[id] { return Target(id: id, pid: window.pid, app: window.app, frame: window.frame, onScreen: window.onScreen) }
-        guard let info = WindowList.describe([id]).first, let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+        guard let info = reader.describe([id]).first, let pid = info[kCGWindowOwnerPID as String] as? pid_t,
               let frame = WindowList.bounds(info) else { return nil }
         return Target(id: id, pid: pid, app: info[kCGWindowOwnerName as String] as? String, frame: frame,
                       onScreen: info[kCGWindowIsOnscreen as String] as? Bool ?? false)

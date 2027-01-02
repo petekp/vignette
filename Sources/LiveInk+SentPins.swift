@@ -14,6 +14,8 @@ extension LiveInk {
         var entry: LivePins.Entry
         /// The tint it was drawn in, or nil when its window was out of sight.
         var tint: PinGel.Tint?
+        /// The person saw it at the edge its place is past.
+        var isAtEdge = false
     }
 
     /// The pins `ids` left with `request`: those that fly to its card stay as they are until their copies take off. The pins `hidden`, which
@@ -33,7 +35,7 @@ extension LiveInk {
         return entries.compactMap { entry in
             guard let place = places[entry.id] else { return nil }
             return SentPin(mark: place.mark, window: place.window, origin: place.window.flatMap { windows.target(id: $0)?.frame.origin } ?? .zero,
-                           entry: entry, tint: place.shown ? tint(of: entry.id) : nil)
+                           entry: entry, tint: place.shown ? tint(of: entry.id) : nil, isAtEdge: windows.atEdge == entry.id)
         }
     }
 

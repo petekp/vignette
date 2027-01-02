@@ -25,8 +25,8 @@ final class WaitingComments {
     var pins: Set<Mark.ID> = [] { didSet { if pins.count != oldValue.count { onCount?() } } }
     var onCount: (() -> Void)?
     var coming: Coming?
-    /// The chosen comment while it is drawn at the edge its place is past (`LiveInk.showAtEdge`).
-    var atEdge: Mark.ID?
+    /// For comments the newest picture does not show in their place, the last one that did (`LiveInk.keepPictures`).
+    var pictures: [Mark.ID: LiveInk.Prepared] = [:]
     /// Says why a chosen comment did not open.
     var notice: LiveInkOverlay?
 
@@ -43,9 +43,6 @@ final class WaitingComments {
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.front = self?.frontApp() } }
     }
-
-    /// The person moved comment `id`, so what they gave it is its own place now.
-    func stayWhereMoved(_ id: Mark.ID) { if atEdge == id { atEdge = nil } }
 
     func end() {
         coming = nil
@@ -139,7 +136,7 @@ extension LiveInk {
         FocusReturn.shared.sessionStarting()
         guard openField(on: coming.pin) else { return leaveComing("it is not on the screen", saying: whyNotOpened(coming.pin)) }
         // The field hangs where the marker will be, which may still be on its way there.
-        if waiting.atEdge != nil { drawBox(coming.pin) }
+        if windows.atEdge != nil { drawBox(coming.pin) }
         waiting.end()
     }
 
@@ -165,12 +162,13 @@ extension LiveInk {
     /// that macOS could go to.
     private func comesToThisSpace(_ id: Mark.ID) -> Bool {
         guard waitingPins.contains(id) else { return true }
-        guard let mark = screenMarks.first(where: { $0.id == id }) else { return false }
-        let among = activeSurfaces()
+        guard let there = screenMarks.first(where: { $0.id == id }) else { return false }
+        let among = activeSurfaces(), mark = LiveWindows.translated(there, by: offsetIntoSight(of: there))
         guard let home = home(of: mark, among: among) else { return false }
         for surface in surfaces { surface.marks.removeAll { $0.id == id } }
         add(mark, on: home, among: among, markStyle: Settings.shared.data.ui.markStyle)
-        dropPrepared()
+        // A closed window cannot be pictured again.
+        if prepared?.of.isLastPicture != true { dropPrepared() }
         drawingOn.insert(id)
         showMarks()
         if notePlace?.anchor == id {

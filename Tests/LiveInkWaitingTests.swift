@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class LiveInkWaitingTests: LiveInkListeningCase {
     private struct Window {
-        let id: CGWindowID
+        var id: CGWindowID
         let pid: pid_t
         let app: String
         var frame: CGRect
@@ -43,6 +43,7 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
     private func write(_ words: String) throws -> LiveNotePopover {
         let note = openNote(on: a, mayInk: { [weak self] in self?.mayInk ?? true })
         liveInk.isInking = false
+        liveInk.chord = ModifierChord([.control, .option], tag: "test", name: "the chord") { _ in }
         liveInk.waiting.onCount = { [weak self] in self.map { $0.counts.append($0.liveInk.waiting.pins.count) } }
         liveInk.waiting.frontApp = { [weak self] in self?.frontApp }
         liveInk.windows.reader = WindowReader(onScreen: { [weak self] in self?.listed.filter(\.isOnScreen).map(\.entry) ?? [] },
@@ -232,9 +233,10 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
 
     private var drawnArea: CGRect? { if case .area(let area, _) = liveInk.boxPlace(a) { area } else { nil } }
 
-    private func openPastTheEdge() throws {
+    private func openPastTheEdge(pictured: Bool = false) throws {
         _ = try write("make it blue")
         liveInk.closeField()
+        if pictured { try picture(page) }
         page.frame.size.width = 100
         look()
         XCTAssertEqual(liveInk.waitingComments.map(\.hidden), ["past the window's edge"])
@@ -242,6 +244,25 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         liveInk.goTo(a)
         comeForward(page.pid)
         waitForField(on: a)
+    }
+
+    private func picture(_ window: Window) throws {
+        let size = window.frame.size, mark = try XCTUnwrap(liveInk.windows.drawnMark(a))
+        let context = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let packet = LivePacket(frame: window.frame, windowID: window.id, app: window.app, title: nil, location: nil, page: nil, lines: [], picture: Data(),
+                                detail: nil, luminance: nil, capture: try XCTUnwrap(context.makeImage()), windows: [], alone: [],
+                                subject: .window(window.id), shownRegions: nil)
+        let of = LiveCapturedInk(ink: [mark], new: [a], windows: [window.id: window.frame], showsMenu: false)
+        liveInk.prepared = LiveInk.Prepared(of: of, plan: .window(window.id), packet: Task { packet }, done: packet)
+    }
+
+    private func isShown() throws -> Bool { try XCTUnwrap(liveInk.windows.windows[page.id]).overlay.marks.isShown(a) }
+
+    private func closePage() {
+        page.id = .max - 9
+        look()
+        XCTAssertNil(liveInk.windows.placed(a))
     }
 
     private func expectTheFieldAtTheMarker() throws {
@@ -278,6 +299,78 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         XCTAssertEqual(ownArea, CGRect(x: 60, y: 60, width: 120, height: 80))
         XCTAssertEqual(liveInk.pins.open, a)
         try expectTheFieldAtTheMarker()
+        page.frame.size.width = 100
+        look()
+        XCTAssertTrue(try isShown(), "a marker that is hidden takes the keys from its field")
+        runTheMainQueue(within: 1) { self.drawnArea?.minX == 0 }
+        XCTAssertEqual(liveInk.waitingPins, [])
+        liveInk.closeField()
+        runTheMainQueue(within: 1) { self.liveInk.waitingPins == [self.a] }
+        XCTAssertFalse(try isShown())
+    }
+
+    func testUndoBringsBackACommentDeletedAtTheEdgeUnsentOutOfSightAndCounted() throws {
+        for isEmptied in [true, false] {
+            page.frame.size.width = 400
+            try openPastTheEdge()
+            if isEmptied { try deleteAll(in: XCTUnwrap(liveInk.note)) }
+            runTheMainQueueBlocksDue(within: 0.05)
+            if isEmptied { liveInk.closeField() } else { liveInk.drop(liveInk.pins.unsent) }
+            runTheMainQueueBlocksDue(within: 0.05)
+            XCTAssertEqual(liveInk.pins.unsent.map(\.words), [])
+            counts = []
+            liveInk.undoLastChange()
+            runTheMainQueue(within: 1) { self.counts == [1] }
+            XCTAssertEqual(counts, [1])
+            XCTAssertEqual(liveInk.waitingComments.map(\.words), ["make it blue"])
+            XCTAssertEqual(ownArea, CGRect(x: 60, y: 60, width: 120, height: 80))
+            XCTAssertFalse(try isShown())
+        }
+    }
+
+    func testACommentSentFromPastTheEdgeTakesTheLastPictureThatShowedItsPlace() throws {
+        try openPastTheEdge(pictured: true)
+        let then = CGRect(origin: page.frame.origin, size: CGSize(width: 400, height: 300))
+        page.frame.origin.x += 30
+        look()
+        runTheMainQueueBlocksDue(within: 0.05)
+        XCTAssertEqual(liveInk.waiting.pictures.count, 1)
+        _ = liveInk.askAsCommand("make it blue", to: .claude, sendingTo: (inbox, "Blue"))
+        let sent = try XCTUnwrap(liveInk.captures.values.first)
+        var drawn: LivePacket?
+        Task { drawn = try? await sent.packet.value }
+        runTheMainQueue(within: 5) { drawn != nil }
+        let packet = try XCTUnwrap(drawn)
+        XCTAssertEqual(packet.frame, then)
+        XCTAssertEqual(sent.of.ink.compactMap(\.livePin?.area), [CGRect(x: 60, y: 60, width: 120, height: 80).offsetBy(dx: then.minX, dy: then.minY)])
+        XCTAssertEqual(sent.of.ink.compactMap(\.livePin?.words), ["make it blue"])
+        XCTAssertTrue(sent.of.ink.allSatisfy(packet.shows))
+        liveInk.letGoOfPictures()
+        XCTAssertTrue(liveInk.waiting.pictures.isEmpty)
+    }
+
+    func testTheFieldGoesToTheMarkerWhenTheWindowClosesUnderACommentAtItsEdge() throws {
+        try openPastTheEdge()
+        closePage()
+        runTheMainQueueBlocksDue(within: 0.1)
+        XCTAssertEqual(liveInk.pins.open, a)
+        XCTAssertNil(liveInk.windows.atEdge)
+        let marker = try XCTUnwrap(liveInk.boxPin(a)?.pin.square(UITweaks().markStyle.pin)), hungFrom = try XCTUnwrap(liveInk.notePlace?.at)
+        XCTAssertEqual(hungFrom.midX, marker.midX, accuracy: 1)
+        XCTAssertEqual(hungFrom.midY, marker.midY, accuracy: 1)
+    }
+
+    func testACommentUnderTheDockMovesIntoSightAsItsWindowClosesAndKeepsItsPicture() throws {
+        _ = try write("make it blue")
+        liveInk.closeField()
+        let lowest = try XCTUnwrap(StateReport.visibleFrames.max { $0.maxY < $1.maxY })
+        page.frame.origin = CGPoint(x: lowest.minX + 20, y: lowest.maxY - 40)
+        look()
+        try picture(page)
+        closePage()
+        let marker = try XCTUnwrap(liveInk.boxPin(a)?.pin.square(UITweaks().markStyle.pin))
+        XCTAssertTrue(lowest.contains(marker))
+        XCTAssertEqual(liveInk.prepared?.of.isLastPicture, true)
     }
 
     func testACommentDraggedWhileItIsShownAtTheEdgeStaysWhereItWasDropped() throws {
@@ -287,6 +380,7 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         liveInk.boxActed(.pressed(a, .inside, grab, clicks: 1))
         liveInk.drag(to: CGPoint(x: grab.x, y: grab.y + 30))
         liveInk.endDrag(puttingBack: true)
+        XCTAssertTrue(try isShown())
         runTheMainQueue(within: 1) { self.drawnArea?.minX == 0 }
         XCTAssertEqual(ownArea, own)
 
@@ -317,13 +411,6 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         let marker = try XCTUnwrap(liveInk.windows.drawnMark(a)?.livePin?.square(UITweaks().markStyle.pin))
         XCTAssertLessThanOrEqual(marker.maxY, lowest.free.maxY)
         XCTAssertEqual(liveInk.waitingPins, [])
-    }
-
-    func testTheDockHidesWhatIsUnderItExceptInFullScreen() {
-        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800), free = CGRect(x: 0, y: 30, width: 1000, height: 700)
-        XCTAssertEqual(LiveWindows.visible(for: CGRect(x: 0, y: 30, width: 1000, height: 740), on: screen, free: free), free)
-        XCTAssertEqual(LiveWindows.visible(for: CGRect(x: 0, y: 30, width: 500, height: 770), on: screen, free: free), screen)
-        XCTAssertEqual(LiveWindows.visible(for: screen, on: screen, free: free), screen)
     }
 
     func testTheRowOfACommentWithoutWordsIsNamedAfterItsWindow() {

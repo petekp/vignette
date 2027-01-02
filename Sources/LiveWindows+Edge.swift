@@ -31,13 +31,16 @@ extension LiveWindows {
 
     /// The part of each screen where a window with `frame` can be seen.
     static func visible(for frame: CGRect) -> [CGRect] {
-        NSScreen.screens.map { visible(for: frame, on: StateReport.flipped($0.frame), free: StateReport.flipped($0.visibleFrame)) }
+        NSScreen.screens.map {
+            visible(for: frame, on: StateReport.flipped($0.frame), free: StateReport.flipped($0.visibleFrame), cameraHousing: $0.safeAreaInsets.top)
+        }
     }
 
     /// `free` is what the menu bar and the Dock leave of `screen`. They are over every window but one in full screen, which
-    /// reaches from the menu bar's place to the bottom of the screen.
-    nonisolated static func visible(for frame: CGRect, on screen: CGRect, free: CGRect) -> CGRect {
-        let isInFullScreen = frame.intersects(screen) && frame.minY <= free.minY + 1 && abs(frame.maxY - screen.maxY) <= 1
+    /// reaches from the top of the screen, or from under its camera housing, to the bottom. The menu bar ends below the housing.
+    nonisolated static func visible(for frame: CGRect, on screen: CGRect, free: CGRect, cameraHousing: CGFloat = 0) -> CGRect {
+        let isAtTop = frame.minY < screen.minY + cameraHousing + 0.5, isAtBottom = abs(frame.maxY - screen.maxY) <= 1
+        let isInFullScreen = frame.intersects(screen) && isAtTop && isAtBottom
         return isInFullScreen ? screen : free
     }
 }
