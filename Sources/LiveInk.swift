@@ -121,7 +121,7 @@ final class LiveInk {
     var escapeRepeats: Timer?
     var undo = CommentUndo()
     /// Takes the repeats of the Return that sent.
-    let heldReturn = LiveHeldReturn()
+    let heldKey = LiveHeldKey()
     /// Keeps Esc live ink's from the chord's release until the person goes elsewhere.
     var escapeAfterRelease: LiveEscapeAfterRelease?
     /// Keeps the keys typed for the note's field (`holdKeyTap`), and whether it is off until the
@@ -808,8 +808,7 @@ final class LiveInk {
     private func endConversation() {
         veil.lift(because: "the pins were cleared")
         pins = LivePins()
-        undo.goneOwedWords = [:]
-        undo.backByWords = []
+        undo.forgetOwedWords()
         press = nil
         closeNote()
         stopListening()

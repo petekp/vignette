@@ -111,7 +111,7 @@ private final class SessionLabel: NSView {
     private static let nameX = SessionButton.pad + NoteLayout.logoSize + NoteLayout.gap
 
     static func width(of title: String) -> CGFloat {
-        nameX + NoteLayout.labelWidth(title) + NoteLayout.gap + chevronWidth + SessionButton.pad
+        nameX + NoteLayout.labelWidth(title, upTo: NoteLayout.longestTarget) + NoteLayout.gap + chevronWidth + SessionButton.pad
     }
 
     func show(logo image: NSImage?, title: String) {
@@ -124,7 +124,7 @@ private final class SessionLabel: NSView {
             logo.image = image
         }
         name.stringValue = title
-        let height = SessionButton.height, words = NoteLayout.labelWidth(title), line = ceil(name.intrinsicContentSize.height)
+        let height = SessionButton.height, words = NoteLayout.labelWidth(title, upTo: NoteLayout.longestTarget), line = ceil(name.intrinsicContentSize.height)
         logo.frame = CGRect(x: SessionButton.pad, y: (height - NoteLayout.logoSize) / 2, width: NoteLayout.logoSize, height: NoteLayout.logoSize)
         name.frame = CGRect(x: Self.nameX, y: (height - line) / 2, width: words, height: line)
         let chevronHeight = chevron.image?.size.height ?? 0, drawnHeight = chevron.image?.alignmentRect.height ?? 0

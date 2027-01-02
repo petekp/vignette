@@ -140,7 +140,7 @@ extension LiveInk {
         var place = place
         place.anchor = mark?.id
         notePlace = place
-        panel.content.trash.cameUp(under: NSEvent.mouseLocation)
+        panel.content.trash.cameUp()
         panel.content.showTrash(mark != nil, over: panel.revealed ? NoteContent.resize * Settings.shared.motionScale : 0)
         hangNote(takingKeys: takingKeys)
         fieldHung(at: place)

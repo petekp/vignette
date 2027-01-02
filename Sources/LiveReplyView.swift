@@ -167,7 +167,7 @@ final class ReplyView: NSView {
             name.maximumNumberOfLines = 1
             name.lineBreakMode = .byTruncatingMiddle
             let line = ceil(name.intrinsicContentSize.height)
-            name.frame = CGRect(x: x, y: button + (NoteLayout.buttonHeight - line) / 2, width: NoteLayout.labelWidth(answerer), height: line)
+            name.frame = CGRect(x: x, y: button + (NoteLayout.buttonHeight - line) / 2, width: NoteLayout.labelWidth(answerer, upTo: NoteLayout.longestAnswerer), height: line)
         } else {
             name.maximumNumberOfLines = 0
             name.lineBreakMode = .byWordWrapping

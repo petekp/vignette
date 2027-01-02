@@ -279,7 +279,7 @@ extension LiveInk {
         guard let note else { return }
         guard let open = pins.open else {
             guard !returnWaitsForWords(command: command) else { return }
-            heldReturn.swallow()
+            heldKey.swallow(LiveHeldKey.returns)
             return note.send()
         }
         // The field has not moved to the newest pin yet: a menu is closing.
@@ -310,10 +310,10 @@ extension LiveInk {
         case .open:
             showNote()
         case .close:
-            heldReturn.swallow()
+            heldKey.swallow(LiveHeldKey.returns)
             closeNote()
         case .send(let ids):
-            heldReturn.swallow()
+            heldKey.swallow(LiveHeldKey.returns)
             stamp(ids)
             note?.send(pins.quote(ids))
         }

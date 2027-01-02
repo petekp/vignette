@@ -35,7 +35,7 @@ which part, are in `docs/live-ink.md`. ADR 0047 says why live comments have a hi
   hold as any key does. The key is the one that types z with ⌘ in the keyboard layout in use.
   `ModifierChord` leaves it to the hotkey as it does Esc. Until it comes up, its repeats take back nothing more and reach
   no app and no field, also with the chord let go first.
-- While VoiceOver runs, Z is left to it: ⌃⌥ is VoiceOver's own pair.
+- While VoiceOver runs, Z is left to it: ⌃⌥ is VoiceOver's own pair. The trash asks for a second press then (`docs/live-ink-note.md`).
 - With a comment's box selected, the chord and Z take back that box's moves and nothing of another comment.
 - With a comment's field open, ⌘Z and ⇧⌘Z are the field's, as in any text field, also while its box is selected. A step of it ends after three
   words and at a pause of a second (`LiveTypingUndo`), where AppKit would make one step of all that was typed.
@@ -43,4 +43,6 @@ which part, are in `docs/live-ink.md`. ADR 0047 says why live comments have a hi
 - A comment Esc took while its spoken words were still being recognised comes back by itself when they arrive, unsent and with
   no field (`LiveInk.bringBackPins`). It makes a step as one just placed does. Its words make no comment go by itself: once the last are
   in, they wait for Return, as on a pin Don't send gave back (`LiveInk.keepWordsThatBroughtPinsBack`).
+- A comment the trash took while its spoken words were still being recognised stays gone. Those words go into its step as they arrive, so
+  Undo brings back all of them (`LiveInk.hearOnDeleted`). After an Undo that came before the last of them, they go to the comment.
 - `[state] liveInk.undoSteps` is how many steps count now, and `undoHeld` whether the key is held.

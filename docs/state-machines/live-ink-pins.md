@@ -92,7 +92,9 @@ A pure value: the pins no ask has taken, the ones an ask took that are still on 
 | unsent | `pressCommandReturn`, some pin has words | those with words sent, the rest gone | `.send(ids)` |
 | open | `closeField` | with words: unsent, not open. Without: gone | `taken` comes back. One still owed its spoken words is kept in `LiveInk.undo.goneOwedWords` |
 | gone, in `goneOwedWords` | its words arrive | unsent with them, not open, in `givenBack` | `bringBackPins`; `type` once its last words are in |
-| gone | `undoLastChange` takes back its removal | unsent with its words, not open | `bringBack`; `taken` leaves the answer again |
+| open | `deleteOpenComment` | gone | `removeOpen`. One still owed its spoken words is kept in `LiveInk.undo.deletedOwedWords` |
+| gone, in `deletedOwedWords` | its words arrive | gone | `LiveCommentHistory.hear` |
+| gone | `undoLastChange` takes back its removal | unsent with its words, not open | `bringBack`; `taken` leaves the answer again. From `deletedOwedWords`, the words still to come go to it, and `type` follows the last |
 | unsent with words | `undoLastChange` takes back a sitting | with the words before it | `type` |
 | unsent with words | `undoLastChange` takes back its placing | gone | `drop`; `taken` comes back |
 | unsent without words | `discardTakenByEsc` | gone | `taken` comes back |
@@ -163,6 +165,7 @@ A pure value: the changes to unsent comments that an Undo can take back.
 | sitting | the same, with its words deleted | no sitting | a step for what changed before the deletion, then one for the deletion |
 | any | a pin's words change with no field on it | unchanged | `settled` follows; a first one makes the placing's step |
 | any | pins with words are gone, unsent | unchanged | one step for all of them |
+| any | `hear`: words came for a deleted comment | unchanged | its deletion's step takes them. Without words before, its placing and its deletion become steps |
 | any | `moved`: the person moved or resized a comment's box | no sitting, when it was that comment's | a step for the words written before, then one with the box's old place, which counts only while the box can move |
 | any | an ask takes a pin, or gives it back | unchanged | `sent`: its steps are passed over, or count again |
 | a step that counts | `undo` | that step gone, but for its comments out of sight | `settled` is how the comments were before it, so applying it makes no step |

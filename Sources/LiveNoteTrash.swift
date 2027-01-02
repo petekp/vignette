@@ -8,15 +8,15 @@ import AppKit
 final class NoteTrash: NSButton {
     var onPress: (() -> Void)?
     private(set) var isShown = false
-    /// Where the pointer was as the note came up, until it leaves the button: a press there was meant for what the note came up over.
-    private var restingPointer: CGPoint?
+    /// Where the pointer was on the screen as the button last came to its place, and when, in seconds of system uptime.
+    private var cameToPlace: (pointer: CGPoint, at: TimeInterval)?
     private var hovered = false
 
     static let size = NoteLayout.buttonHeight
     private static let hoverFade: TimeInterval = 0.12
     private static let words = "Delete comment"
     /// How far the pointer has to move, in points, before a press counts.
-    static let steadyHand: CGFloat = 4
+    private static let steadyHand: CGFloat = 4
 
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: Self.size, height: Self.size))
@@ -46,8 +46,22 @@ final class NoteTrash: NSButton {
         fade(over: duration)
     }
 
-    /// The note came up, or moved to another pin, with the pointer at `point` on the screen.
-    func cameUp(under point: CGPoint) { restingPointer = point }
+    /// The note came up, or moved to another pin.
+    func cameUp() { cameToPlace = (LiveInkTap.pointer, ProcessInfo.processInfo.systemUptime) }
+
+    /// The note grew, changed sides or moved with its window, which can bring the button under a pointer that rests.
+    @objc private func windowChanged() {
+        if !hovered { cameUp() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        for change in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            center.removeObserver(self, name: change, object: nil)
+            if let window { center.addObserver(self, selector: #selector(windowChanged), name: change, object: window) }
+        }
+    }
 
     private func fade(over duration: TimeInterval) {
         let isFocused = window?.firstResponder === self
@@ -59,10 +73,13 @@ final class NoteTrash: NSButton {
 
     private func fadeForHand() { fade(over: Self.hoverFade * Settings.shared.motionScale) }
 
-    /// Whether a press at `point` on the screen was meant for it, and is not the second of a double click on what it came up over.
-    func counts(_ point: CGPoint, clicks: Int) -> Bool {
-        let rested = restingPointer.map { hypot(point.x - $0.x, point.y - $0.y) < Self.steadyHand } ?? false
-        return clicks < 2 && !rested
+    /// Whether a press was meant for it. One made before it came here was not. For as long as a double click takes after that,
+    /// neither is one where the pointer already was, nor the second of a double click.
+    private func counts(_ press: NSEvent) -> Bool {
+        guard let cameToPlace, press.timestamp < cameToPlace.at + NSEvent.doubleClickInterval else { return true }
+        let point = window?.convertPoint(toScreen: press.locationInWindow) ?? .zero
+        let hasMoved = hypot(point.x - cameToPlace.pointer.x, point.y - cameToPlace.pointer.y) >= Self.steadyHand
+        return press.timestamp >= cameToPlace.at && press.clickCount < 2 && hasMoved
     }
 
     @objc private func pressed() {
@@ -70,7 +87,7 @@ final class NoteTrash: NSButton {
     }
 
     override func mouseDown(with event: NSEvent) {
-        if counts(NSEvent.mouseLocation, clicks: event.clickCount) { super.mouseDown(with: event) }
+        if counts(event) { super.mouseDown(with: event) }
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -85,7 +102,6 @@ final class NoteTrash: NSButton {
 
     override func mouseExited(with event: NSEvent) {
         hovered = false
-        restingPointer = nil
         fadeForHand()
     }
 
@@ -109,16 +125,36 @@ extension LiveInk {
         panel.content.trash.onPress = { [weak self] in self?.deleteOpenComment() }
     }
 
+    /// How long the second press of a deletion that no Undo takes back may come after the first, in seconds.
+    private static let secondPressWithin: TimeInterval = 5
+
     /// The open comment goes with its words, as one step of Undo.
     func deleteOpenComment() {
-        guard let open = pins.open, notePlace?.anchor == open else { return }
+        guard let open = pins.open, notePlace?.anchor == open, mayDelete(open) else { return }
         endDrag()
         keepWords()
         recordChanges()
+        rememberDeletedOwedWords()
         guard let gone = pins.removeOpen() else { return }
+        heldKey.swallow(LiveHeldKey.space)
         stopListeningInField()
         closeNote()
         drop([gone])
+        recordChanges()
         Log.write("[live-ink] comment deleted pin=\(gone.number)")
+    }
+
+    /// While the key of Undo is not Vignette's, nothing brings a deleted comment back: the first press only says so.
+    private func mayDelete(_ id: Mark.ID) -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        let isSecondPress = undo.deletionAsked.map { $0.id == id && now < $0.at + Self.secondPressWithin } ?? false
+        guard !Self.undoKeyIsFree, !isSecondPress else {
+            undo.deletionAsked = nil
+            return true
+        }
+        undo.deletionAsked = (id, now)
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: "Press again to delete this comment", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        return false
     }
 }
