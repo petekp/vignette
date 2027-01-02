@@ -73,10 +73,7 @@ final class LiveInkUndoTests: LiveInkListeningCase {
         let note = try write("make it blue", on: a), trash = note.content.trash
         var presses = 0
         try hangWithTrash(note)
-        trash.onPress = {
-            presses += 1
-            return false
-        }
+        trash.onPress = { presses += 1 }
         let window = try XCTUnwrap(trash.window), pointer = LiveInkTap.pointer
         let middle = window.convertPoint(toScreen: trash.convert(CGPoint(x: trash.bounds.midX, y: trash.bounds.midY), to: nil))
         window.setFrameOrigin(CGPoint(x: window.frame.minX + pointer.x - middle.x, y: window.frame.minY + pointer.y - middle.y))
@@ -95,10 +92,7 @@ final class LiveInkUndoTests: LiveInkListeningCase {
         let more = " and as round as the button that stands beside it on the page"
         var presses = 0
         try hangWithTrash(note)
-        trash.onPress = {
-            presses += 1
-            return false
-        }
+        trash.onPress = { presses += 1 }
         let window = try XCTUnwrap(trash.window), pointer = LiveInkTap.pointer, short = trash.frame.origin
         try type(more, in: note)
         XCTAssertNotEqual(trash.frame.origin, short)

@@ -6,8 +6,7 @@ import AppKit
 /// Tab in the field goes to the next target, so Control-Tab is the key that reaches it, with keyboard navigation on.
 @MainActor
 final class NoteTrash: NSButton {
-    /// Answers whether the comment went.
-    var onPress: (() -> Bool)?
+    var onPress: (() -> Void)?
     private(set) var isShown = false
     /// Where the pointer was on the screen as the button last came to its place, and when, in seconds of system uptime.
     private var cameToPlace: (pointer: CGPoint, at: TimeInterval)?
@@ -93,9 +92,13 @@ final class NoteTrash: NSButton {
     }
 
     @objc private func pressed() {
-        guard isShown, let window else { return }
-        let place = window.convertToScreen(convert(bounds, to: nil)), isClick = NSApp.currentEvent?.type == .leftMouseUp
-        if onPress?() == true, isClick { SecondClickPanel.stand(at: place, over: window) }
+        if isShown { onPress?() }
+    }
+
+    /// The note is about to close. After a click on the trash, the second of a double click would go to the app under it.
+    func takeSecondClick() {
+        guard let window, NSApp.currentEvent?.type == .leftMouseUp else { return }
+        SecondClickPanel.stand(at: window.convertToScreen(convert(bounds, to: nil)), over: window)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -134,35 +137,36 @@ final class NoteTrash: NSButton {
 
 extension LiveInk {
     func followTrash(of panel: LiveNotePopover) {
-        panel.content.trash.onPress = { [weak self] in self?.deleteOpenComment() == true }
+        panel.content.trash.onPress = { [weak self] in self?.deleteOpenComment() }
     }
 
     /// How long the second press of a deletion that no Undo takes back may come after the first, in seconds.
     private static let secondPressWithin: TimeInterval = 5
 
-    /// The open comment goes with its words, as one step of Undo. Answers whether it went.
-    func deleteOpenComment() -> Bool {
-        guard let open = pins.open, notePlace?.anchor == open, mayDelete(open) else { return false }
+    /// The open comment goes with its words, as one step of Undo.
+    func deleteOpenComment() {
+        guard let open = pins.open, notePlace?.anchor == open, mayDelete(open) else { return }
         endDrag()
         keepWords()
         recordChanges()
         rememberDeletedOwedWords()
-        guard let gone = pins.removeOpen() else { return false }
+        guard let gone = pins.removeOpen() else { return }
         heldKey.swallow(LiveHeldKey.space)
         stopListeningInField()
+        note?.content.trash.takeSecondClick()
         closeNote()
         drop([gone])
         recordChanges()
         Log.write("[live-ink] comment deleted pin=\(gone.number)")
-        return true
     }
 
-    /// While the key of Undo is not Vignette's, nothing brings a deleted comment back: the first press only says so. A double click
-    /// is one press, and so is a key held down.
+    /// While the key of Undo is not Vignette's, nothing brings a deleted comment back: the first press only says so. A double or
+    /// triple click is one press, and so is a key held down.
     private func mayDelete(_ id: Mark.ID) -> Bool {
         guard !Self.undoKeyIsFree else { return true }
         let now = ProcessInfo.processInfo.systemUptime, event = NSApp.currentEvent
         if event?.type == .keyDown, event?.isARepeat == true { return false }
+        if event?.type == .leftMouseUp, let event, event.clickCount > 1 { return false }
         if let first = undo.firstPress, first.pin == id, now < first.at + Self.secondPressWithin {
             let isSecondPress = now >= first.at + NSEvent.doubleClickInterval
             if isSecondPress { undo.firstPress = nil }
