@@ -188,6 +188,14 @@ struct LivePins: Equatable {
         return current
     }
 
+    /// The field closes, and the pin it is on goes, with its words.
+    mutating func removeOpen() -> Entry? {
+        defer { open = nil }
+        guard let current = entry(open) else { return nil }
+        unsent.removeAll { $0.id == current.id }
+        return current
+    }
+
     /// The unsent pins Esc takes with the field closed: those without words, but `waiting`, the pins out of sight.
     func takenByEsc(waiting: Set<Mark.ID> = []) -> [Entry] {
         unsent.filter { !$0.hasWords && !waiting.contains($0.id) }

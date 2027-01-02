@@ -117,10 +117,10 @@ extension LiveInk {
         }
     }
 
-    /// The unsent pins that take what `listening` hears, less those whose words are now typed, and those its words would
-    /// bring back.
+    /// The unsent pins that take what `listening` hears, less those whose words are now typed, and those that are gone
+    /// and still wait for them.
     private func pinsTaking(from listening: LiveListening) -> Set<Mark.ID> {
-        listening.turns.takers.filter { pins.entry($0)?.typed == false || undo.goneOwedWords[$0] != nil }
+        listening.turns.takers.filter { pins.entry($0)?.typed == false || undo.isOwedWords(gone: $0) }
     }
 
     /// Whether what `listening` hears waits for a pin, in the comment by the pointer once there is one.
@@ -236,6 +236,7 @@ extension LiveInk {
         }
         let said = said(by: listenings)
         bringBackPins(for: said)
+        hearOnDeleted(said)
         for (id, text) in said where pins.entry(id)?.typed == false {
             pins.write(text, on: id)
             if !text.isEmpty { veil.lift(from: [id], because: "a word was heard") }
@@ -256,7 +257,7 @@ extension LiveInk {
         takeNextTurn()
         showHeard()
         keepWordsThatBroughtPinsBack()
-        undo.goneOwedWords = undo.goneOwedWords.filter { pinsOwedWords.contains($0.key) }
+        undo.forgetOwedWords(but: pinsOwedWords)
         dropPinsKeptForNothing()
         if !fieldIsOwedWords { note?.stopListening() }
         let returned = pressReturnThatWaited()

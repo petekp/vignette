@@ -21,11 +21,25 @@ extension LiveInk {
         var undone: Undone?
         /// Pins without words that Esc took while words said on them were still being recognised (`rememberOwedWords`).
         var goneOwedWords: [Mark.ID: SentPin] = [:]
-        /// Those that words brought back, until their last words are in (`keepWordsThatBroughtPinsBack`).
+        /// Comments deleted while words said on them were still being recognised, with the words heard so far (`hearOnDeleted`).
+        var deletedOwedWords: [Mark.ID: SentPin] = [:]
+        /// Pins that words or an Undo brought back, until their last words are in (`keepWordsThatBroughtPinsBack`).
         var backByWords: Set<Mark.ID> = []
+        /// The comment whose deletion waits for a second press, and when the first came, in seconds of system uptime (`mayDelete`).
+        var firstPress: (pin: Mark.ID, at: TimeInterval)?
         /// Where the steps of the field's own undo end (`splitTypingUndo`).
         var typing = LiveTypingUndo()
         var typingPause: Timer?
+
+        /// Whether pin `id` is gone and what is heard for it is still wanted.
+        func isOwedWords(gone id: Mark.ID) -> Bool { goneOwedWords[id] != nil || deletedOwedWords[id] != nil }
+
+        /// No pin waits for words any more, but those `owed` some.
+        mutating func forgetOwedWords(but owed: Set<Mark.ID> = []) {
+            goneOwedWords = goneOwedWords.filter { owed.contains($0.key) }
+            deletedOwedWords = deletedOwedWords.filter { owed.contains($0.key) }
+            backByWords.formIntersection(owed)
+        }
     }
 
     /// The main run loop calls this before each wait, as it does `holdEscape`, so whatever changed a comment makes a step.
@@ -83,7 +97,11 @@ extension LiveInk {
             undo.undone = Undone(id: change.id, caret: before.caret)
         }
         drop(going)
-        bringBack(returning)
+        let owedWords = Set(returning.map(\.entry.id)).intersection(undo.deletedOwedWords.keys)
+        owedWords.forEach { undo.deletedOwedWords[$0] = nil }
+        undo.backByWords.formUnion(owedWords)
+        bringBack(returning.filter { !owedWords.contains($0.entry.id) })
+        bringBack(returning.filter { owedWords.contains($0.entry.id) }, typed: false)
         Log.write("[live-ink] undo changed=\(changes.count) back=\(returning.count) gone=\(going.count) left=\(undo.history.count(inSight: undoSight))")
     }
 
@@ -109,6 +127,7 @@ extension LiveInk {
         windows.lookForCovered()
         guard !waitingPins.contains(undone.id) else { return nil }
         pins.open(undone.id)
+        turnedAt = Date()
         holdUsesNote = true
         return undone
     }
@@ -118,7 +137,7 @@ extension LiveInk {
         note?.messageText?.putCaret(at: caret)
     }
 
-    // MARK: Words that come after Esc
+    // MARK: Words that come after the pin went
 
     /// Esc is about to take these pins. Of those without words, the ones whose spoken words are still being recognised are
     /// remembered, so the words bring them back.
@@ -137,7 +156,22 @@ extension LiveInk {
         Log.write("[live-ink] words brought back \(back.count) pins esc took")
     }
 
-    /// The last words are in for pins that words brought back: the words are the person's to keep, as on a pin Don't send
+    /// The open comment is about to be deleted. Words said on it that are still being recognised go into the step that brings it back.
+    func rememberDeletedOwedWords() {
+        guard let open = pins.entry(pins.open), pinsOwedWords.contains(open.id) else { return }
+        undo.deletedOwedWords[open.id] = asDrawn([open]).first
+    }
+
+    /// What was heard for comments that were deleted. They stay gone until an Undo.
+    func hearOnDeleted(_ said: [Mark.ID: String]) {
+        for (id, pin) in undo.deletedOwedWords {
+            guard let words = said[id], !words.isEmpty, words != pin.entry.words else { continue }
+            undo.history.hear(words, on: pin)
+            undo.deletedOwedWords[id]?.entry.words = words
+        }
+    }
+
+    /// The last words are in for pins that words or an Undo brought back: the words are the person's to keep, as on a pin Don't send
     /// gave back, so they send nothing by themselves.
     func keepWordsThatBroughtPinsBack() {
         let settled = undo.backByWords.subtracting(pinsOwedWords)

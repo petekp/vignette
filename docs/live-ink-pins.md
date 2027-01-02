@@ -82,7 +82,7 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
     get no words go then, unless the field is on one.
   - With the field's pin out of sight as the words come, as on another Space, Return is taken back and the words stay.
 - Return held down counts once. The field ignores its repeats. Once Return has sent or closed the field, a
-  hotkey takes the repeats until the key comes up, so none reaches the app in front (`LiveHeldReturn`).
+  hotkey takes the repeats until the key comes up, so none reaches the app in front (`LiveHeldKey`).
 
 ## Drawing one
 

@@ -16,7 +16,13 @@ enum NoteLayout {
     /// Full white or black, as a system popover blends its words. `labelColor` is 85 % of that.
     static let wordsColor = NSColor.ink(dark: 1, light: 1)
     /// The quieter words on the same glass: the ↩, the target's name once the note is sent, and the reply's row and question.
-    static let quietColor = NSColor.ink(dark: 0.65, light: 0.67)
+    static let quietColor = NSColor.ink(dark: quiet.dark, light: quiet.light)
+    private static let quiet: (dark: CGFloat, light: CGFloat) = (0.65, 0.67)
+
+    /// The strength of `quietColor` in `appearance`, for what fades between it and `wordsColor`.
+    static func quietStrength(in appearance: NSAppearance) -> CGFloat {
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? quiet.dark : quiet.light
+    }
     static var lineHeight: CGFloat { ceil(font.ascender - font.descender + font.leading) }
     static var wordsWidth: CGFloat { width - inset * 2 }
     static var fieldWidth: CGFloat { wordsWidth + fieldTextInset * 2 }
@@ -56,10 +62,20 @@ enum NoteLayout {
     static let logoSize: CGFloat = 14
     static let gap: CGFloat = 5
     static var labelFont: NSFont { .systemFont(ofSize: 12, weight: .medium) }
+    /// A symbol of the row. The ↩ has the size and weight of `labelFont`.
+    static func icon(_ symbol: String, size: CGFloat = labelFont.pointSize, weight: NSFont.Weight = .medium, describedAs words: String? = nil) -> NSImage? {
+        NSImage(systemSymbolName: symbol, accessibilityDescription: words)?.withSymbolConfiguration(.init(pointSize: size, weight: weight))
+    }
+    /// How far a symbol's ink stays inside its image on each side.
+    static let iconBearing: CGFloat = 1
+    /// From the ↩ to the trash, more than from the words before the ↩ to it: what Return does is one thing, and the trash another.
+    static let trashGap: CGFloat = 12
+    static func iconWidth(_ icon: NSImage?) -> CGFloat { icon?.size.width ?? 0 }
     /// The target button's height, centred in the row.
     static let buttonHeight: CGFloat = 22
-    /// The widest a target's name is shown; past it the name is cut in the middle.
-    private static let longestLabel: CGFloat = 180
+    /// The widest a target's name is shown; past it the name is cut in the middle. The ↩, with "Send 12" before it, and the trash fit
+    /// beside one this wide.
+    private static let longestLabel: CGFloat = 144
 
     /// The width a label of `title` takes in the row, cut at `longestLabel`. A label's cell draws its
     /// words a couple of points in from each side.

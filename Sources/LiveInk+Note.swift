@@ -74,6 +74,7 @@ extension LiveInk {
         panel.onEscape = { [weak self] in self?.escape() }
         panel.onTyped = { [weak self] in self?.typedInNote() }
         panel.onPicked = { [weak self] in self?.pickedInNote() }
+        followTrash(of: panel)
         note = panel
         hang(panel, from: mark, at: first, takingKeys: takingKeys)
         panel.reveal()
@@ -139,6 +140,8 @@ extension LiveInk {
         var place = place
         place.anchor = mark?.id
         notePlace = place
+        panel.content.trash.cameUp()
+        panel.content.showTrash(mark != nil, over: panel.revealed ? NoteContent.resize * Settings.shared.motionScale : 0)
         hangNote(takingKeys: takingKeys)
         fieldHung(at: place)
     }

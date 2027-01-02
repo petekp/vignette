@@ -114,7 +114,7 @@ extension LiveInk {
     private func click(_ hit: Hit, at point: CGPoint) -> Outcome {
         switch hit {
         case .unsent(let entry):
-            openField(on: entry.id)
+            openField(on: entry.id, turnedAt: turnedAt)
             return .opened(entry.number)
         case .sent: return .nothing
         case .answer(let mark): return pick(mark, at: point)
@@ -253,13 +253,14 @@ extension LiveInk {
     /// shows that they see it, whatever `LiveWindows.covered` says, so only one that is not on the screen is refused.
     /// Answers whether the field went there.
     @discardableResult
-    func openField(on id: Mark.ID) -> Bool {
+    func openField(on id: Mark.ID, turnedAt: Date = Date()) -> Bool {
         guard marksInSight.contains(id) else {
             Log.write("[live-ink] no field on pin \(pins.entry(id)?.number ?? 0): it is not on the screen")
             return false
         }
         keepWords()
         pins.open(id)
+        self.turnedAt = turnedAt
         holdUsesNote = true
         moveFieldToPin(past: windowsToAwait())
         listenForNextPin()
@@ -279,7 +280,7 @@ extension LiveInk {
         guard let note else { return }
         guard let open = pins.open else {
             guard !returnWaitsForWords(command: command) else { return }
-            heldReturn.swallow()
+            heldKey.swallow(LiveHeldKey.returns)
             return note.send()
         }
         // The field has not moved to the newest pin yet: a menu is closing.
@@ -310,10 +311,10 @@ extension LiveInk {
         case .open:
             showNote()
         case .close:
-            heldReturn.swallow()
+            heldKey.swallow(LiveHeldKey.returns)
             closeNote()
         case .send(let ids):
-            heldReturn.swallow()
+            heldKey.swallow(LiveHeldKey.returns)
             stamp(ids)
             note?.send(pins.quote(ids))
         }

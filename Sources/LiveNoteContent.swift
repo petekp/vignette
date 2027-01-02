@@ -1,11 +1,12 @@
 import AppKit
 
-/// What the note's popover shows: the words, then the target and the key that asks.
+/// What the note's popover shows: the words, then the target, the key that asks and the trash.
 @MainActor
 final class NoteContent: NSView {
     let field = LiveTextField()
     let session = SessionButton()
-    private let key = NSTextField(labelWithString: "↩")
+    let trash = NoteTrash()
+    private let key = NoteKey()
     /// What Return does now, which the key says.
     var returnDoes: LivePins.Button = .plain {
         didSet { if returnDoes != oldValue { wordKey() } }
@@ -24,13 +25,12 @@ final class NoteContent: NSView {
     init() {
         super.init(frame: CGRect(origin: .zero, size: NoteLayout.size(lines: 1)))
         NoteLayout.configure(field)
-        key.font = NoteLayout.labelFont
-        key.textColor = NoteLayout.quietColor
         wordKey()
         field.setAccessibilityLabel("Note")
-        key.setAccessibilityElement(false)
         voiceView.isHidden = true
-        for view in [field, voiceView, session, key] { addSubview(view) }
+        for view in [field, voiceView, session, key, trash] { addSubview(view) }
+        field.nextKeyView = trash
+        trash.nextKeyView = field
         wantsLayer = true
         layer?.addSublayer(light)
     }
@@ -57,13 +57,23 @@ final class NoteContent: NSView {
     }
 
     private func wordKey() {
-        (key.stringValue, key.toolTip) = switch returnDoes {
-        case .plain: ("↩", "Return asks")
-        case .next: ("Next ↩", "Return goes to the next pin")
-        case .send(let count): ("Send \(count) ↩", "Return sends every pin")
-        }
-        key.sizeToFit()
-        key.setFrameOrigin(CGPoint(x: NoteLayout.width - NoteLayout.inset - key.frame.width, y: key.frame.minY))
+        key.show(returnDoes)
+        key.setFrameOrigin(CGPoint(x: keyX, y: key.frame.minY))
+    }
+
+    /// The ↩ ends at the row's edge, or short of the trash, which stays there whatever the key says.
+    private var keyX: CGFloat {
+        let end = trash.isShown ? trashX + trash.room + NoteLayout.iconBearing - NoteLayout.trashGap : NoteLayout.width - NoteLayout.inset
+        return end + NoteLayout.iconBearing - key.frame.width
+    }
+    /// The trash's symbol, not its button, ends where the words do.
+    private var trashX: CGFloat { NoteLayout.width - NoteLayout.inset + NoteLayout.iconBearing + trash.room - NoteTrash.size }
+
+    /// Shows the trash while the note hangs from a pin, over `duration`.
+    func showTrash(_ shown: Bool, over duration: TimeInterval) {
+        guard shown != trash.isShown else { return }
+        trash.show(shown, over: duration)
+        layOut(over: duration)
     }
 
     /// How long the popover takes to grow or shrink to the words, at full motion.
@@ -87,9 +97,9 @@ final class NoteContent: NSView {
         field.frame = NoteLayout.fieldFrame(height: words)
         voiceView.frame = wordsFrame
         let rowY = NoteLayout.top + words + NoteLayout.belowWords
-        key.sizeToFit()
         move(session, to: CGPoint(x: NoteLayout.inset - SessionButton.pad, y: rowY + (NoteLayout.row - SessionButton.height) / 2), over: duration)
-        move(key, to: CGPoint(x: NoteLayout.width - NoteLayout.inset - key.frame.width, y: rowY + (NoteLayout.row - key.frame.height) / 2), over: duration)
+        move(key, to: CGPoint(x: keyX, y: rowY + (NoteLayout.row - key.frame.height) / 2), over: duration)
+        move(trash, to: CGPoint(x: trashX, y: rowY + (NoteLayout.row - NoteTrash.size) / 2), over: duration)
         let size = CGSize(width: NoteLayout.width, height: rowY + NoteLayout.row)
         if window == nil { setFrameSize(size) }
         return size
@@ -145,9 +155,10 @@ final class NoteContent: NSView {
     }
 
     /// Sent: the target settles into the row the conversation shows, a name rather than a button, and
-    /// the key that asks fades, over `duration`.
+    /// the key that asks and the trash fade, over `duration`.
     func settle(duration: CFTimeInterval) {
         session.settle(duration: duration)
+        trash.show(false, over: duration)
         NSAnimationContext.runAnimationGroup { context in
             context.duration = duration
             key.animator().alphaValue = 0
