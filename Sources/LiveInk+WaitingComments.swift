@@ -33,21 +33,27 @@ final class WaitingComments {
     var frontApp: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     /// The app in front while a comment is coming. Asking macOS takes 2 to 4 ms, too long for every turn of the run loop.
     private(set) var front: pid_t?
-    private var activations: Any?
+    /// Where macOS says that an app came forward.
+    var activations = NSWorkspace.shared.notificationCenter
+    private var watch: Any?
 
     func come(_ pin: Mark.ID) {
         coming = Coming(pin: pin)
         front = frontApp()
-        guard activations == nil else { return }
-        activations = NSWorkspace.shared.notificationCenter.addObserver(
+        guard watch == nil else { return }
+        watch = activations.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.front = self?.frontApp() } }
+        ) { [weak self] notice in
+            // Asked as the notice comes, macOS may still answer with the app that was in front before.
+            let app = notice.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, pid = app?.processIdentifier
+            MainActor.assumeIsolated { self?.front = pid ?? self?.frontApp() }
+        }
     }
 
     func end() {
         coming = nil
-        activations.map(NSWorkspace.shared.notificationCenter.removeObserver)
-        activations = nil
+        watch.map(activations.removeObserver)
+        watch = nil
     }
 }
 
@@ -172,11 +178,14 @@ extension LiveInk {
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.openComingComment() }
     }
 
-    /// Whether `window` is back on the screen, and its app has the keys or had the time to take them.
+    /// Whether `window` is back on the screen, and its app has the keys or had the time to take them. An app in front takes them
+    /// from a field that has them a moment later.
     private func hasCome(_ window: LiveWindows.Tracked, since: CFTimeInterval?, at now: CFTimeInterval) -> Bool {
         guard window.onScreen, !window.isAway else { return false }
+        if since == nil { lookAgain(after: Self.activationLimit) }
         waiting.coming?.asked?.shownSince = since ?? now
-        return window.host?.isKeyWindow ?? (waiting.front == window.pid) || now - (since ?? now) >= Self.activationLimit
+        let hasKeys = window.host?.isKeyWindow ?? (waiting.front == window.pid && note?.hasKeys != true)
+        return hasKeys || now - (since ?? now) >= Self.activationLimit
     }
 
     /// Whether a comment on no window is on the Space the person sees, where it is brought from another one: there is no window

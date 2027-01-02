@@ -46,6 +46,7 @@ class LiveInkWaitingCase: LiveInkListeningCase {
         liveInk.chord = ModifierChord([.control, .option], tag: "test", name: "the chord") { _ in }
         liveInk.waiting.onCount = { [weak self] in self.map { $0.counts.append($0.liveInk.waiting.pins.count) } }
         liveInk.waiting.frontApp = { [weak self] in self?.frontApp }
+        liveInk.waiting.activations = NotificationCenter()
         liveInk.windows.reader = WindowReader(onScreen: { [weak self] in self?.listed.filter(\.isOnScreen).map(\.entry) ?? [] },
                                               describe: { [weak self] ids in self?.listed.filter { ids.contains($0.id) }.map(\.entry) ?? [] })
         pin(a, number: 1, to: page)
@@ -93,7 +94,9 @@ class LiveInkWaitingCase: LiveInkListeningCase {
 
     func comeForward(_ pid: pid_t) {
         frontApp = pid
-        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        for center in [NSWorkspace.shared.notificationCenter, liveInk.waiting.activations] {
+            center.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        }
         look()
     }
 

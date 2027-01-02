@@ -60,7 +60,8 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   cannot be seen (`LiveInk+WaitingComments.swift`, `LiveWindows.whyHidden`). The number changes where `followPinsInSight` finds the pins away
   changed, so it is the count Return passes over. A pin without words is listed by its window's title.
 - Choosing one brings its window forward (`LiveWindows.bringForward`), and the field opens on it once it is in sight and its app has the keys, or
-  0.6 s after it is in sight (`openComingComment`). None of it sends or deletes a pin or changes its words:
+  0.6 s after it is in sight (`openComingComment`). An app in front may not have taken the keys yet from a field open on another pin, and
+  would take them from the chosen one. None of it sends or deletes a pin or changes its words:
   - A pin past an edge never changes its place. It is drawn at the nearest point of its window that shows for as long as its field is
     open (`LiveInk+PastEdge.swift`), and its field hangs from there. What it points at, its picture and its steps of Undo are those of its own
     place. It goes back there as the field closes or Return sends it, as soon as its window shows that place again, and as its window

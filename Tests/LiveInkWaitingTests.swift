@@ -49,6 +49,34 @@ final class LiveInkWaitingTests: LiveInkWaitingCase {
         XCTAssertNil(liveInk.waiting.notice)
     }
 
+    func testTheFieldGoesToTheChosenCommentOnceTheAppInFrontHasTakenItsKeys() throws {
+        let note = try write("make it blue")
+        try goOnWriting("and this", in: note)
+        try XCTSkipUnless(note.hasKeys, "macOS gave the field no keys")
+        cover()
+        liveInk.goTo(a)
+        inFront = []
+        comeForward(page.pid)
+        runTheMainQueueBlocksDue(within: 0.3)
+        XCTAssertEqual(liveInk.pins.open, b)
+        try XCTUnwrap(note.content.window).resignKey()
+        XCTAssertFalse(note.hasKeys)
+        runTheMainQueueBlocksDue(within: 0.1)
+        XCTAssertEqual(liveInk.pins.open, a)
+        XCTAssertEqual(liveInk.note?.content.field.stringValue, "make it blue")
+    }
+
+    func testTheAppThatCameForwardIsTheOneMacOSNamesWhileItStillAnswersWithTheOneBefore() {
+        let waiting = WaitingComments(), app = NSRunningApplication.current
+        waiting.activations = NotificationCenter()
+        waiting.frontApp = { .max }
+        waiting.come(a)
+        waiting.activations.post(name: NSWorkspace.didActivateApplicationNotification, object: nil, userInfo: [NSWorkspace.applicationUserInfoKey: app])
+        runTheMainQueue()
+        XCTAssertEqual(waiting.front, app.processIdentifier)
+        waiting.end()
+    }
+
     func testAChosenCommentUnderAPanelItsWindowCannotRiseOverStaysClosedAndSaysWhy() throws {
         _ = try write("make it blue")
         liveInk.closeField()
