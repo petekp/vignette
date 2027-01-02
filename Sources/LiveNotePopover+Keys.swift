@@ -83,6 +83,10 @@ extension LiveNotePopover {
         case #selector(NSResponder.insertBacktab(_:)):
             step(backward: true)
             return true
+        case #selector(NSWindow.selectNextKeyView(_:)), #selector(NSWindow.selectPreviousKeyView(_:)):
+            // The window would look on from the field's editor, which has no view after it, and come back to the field.
+            control.window?.selectKeyView(following: control)
+            return true
         default:
             return false
         }
