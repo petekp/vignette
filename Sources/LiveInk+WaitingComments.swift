@@ -10,6 +10,8 @@ final class WaitingComments {
         var screenFreeBy: CFTimeInterval?
         /// Nil until its window was asked forward.
         var asked: Asked?
+        /// Its window did not come, and its app is asked whether it closed it.
+        var isAskingForWindow = false
     }
 
     struct Asked {
@@ -122,7 +124,7 @@ extension LiveInk {
         let window = windows.tracked(under: coming.pin)
         let isElsewhere = ![asked.front, window?.pid, ProcessInfo.processInfo.processIdentifier].contains(waiting.front)
         guard !isElsewhere else { return leaveComing("the person went to another app") }
-        guard now - asked.at < Self.comingLimit else { return leaveComing("it did not come into sight", saying: whyNotOpened(coming.pin)) }
+        guard now - asked.at < Self.comingLimit else { return windowDidNotCome(window, for: coming) }
         guard mayInk() else { return }
         guard window.map({ hasCome($0, since: asked.shownSince, at: now) }) ?? comesToThisSpace(coming.pin) else { return }
         let edge = windows.placeAtEdge(of: coming.pin), isOffEveryScreen = edge == nil && windows.edgePast(coming.pin) != nil
@@ -131,11 +133,32 @@ extension LiveInk {
             return cover.stays ? leaveComing("it is \(cover.words)", saying: Self.notice(hidden: cover.words)) : ()
         }
         showAtEdge(coming.pin)
+        openChosen(coming.pin)
+    }
+
+    private func openChosen(_ id: Mark.ID) {
         FocusReturn.shared.sessionStarting()
-        guard openField(on: coming.pin) else { return leaveComing("it is not on the screen", saying: whyNotOpened(coming.pin)) }
+        guard openField(on: id) else { return leaveComing("it is not on the screen", saying: whyNotOpened(id)) }
         // The field hangs where the marker will be, which may still be on its way there.
-        if windows.atEdge != nil { drawBox(coming.pin) }
+        if windows.atEdge != nil { drawBox(id) }
         waiting.end()
+    }
+
+    /// A window that its app closed and keeps never comes, so the chosen comment stays on the screen without it, as when a
+    /// window is gone.
+    private func windowDidNotCome(_ window: LiveWindows.Tracked?, for coming: WaitingComments.Coming) {
+        func leave() { leaveComing("it did not come into sight", saying: whyNotOpened(coming.pin)) }
+        guard let window, waiting.front == window.pid else { return leave() }
+        guard !coming.isAskingForWindow else { return }
+        waiting.coming?.isAskingForWindow = true
+        windows.isClosedAndKept(window) { [weak self] isKept in
+            guard let self, let now = waiting.coming, now.pin == coming.pin, now.isAskingForWindow else { return }
+            let isStillWanted = now.asked?.open == pins.open && waiting.front == window.pid && mayInk() && !isInking && !isListening
+            guard isKept, isStillWanted, !window.onScreen else { return leave() }
+            Log.write("[live-ink] window=\(window.id) is closed and kept: the chosen comment stays on the screen")
+            windows.letGo(of: coming.pin)
+            openChosen(coming.pin)
+        }
     }
 
     private func askForward(_ id: Mark.ID) {

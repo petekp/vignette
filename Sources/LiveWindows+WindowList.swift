@@ -1,10 +1,11 @@
-import CoreGraphics
-import Foundation
+import AppKit
 
 /// What live ink reads the window list with.
 struct WindowReader {
     var onScreen: () -> [[String: Any]] = WindowList.onScreen
     var describe: ([CGWindowID]) -> [[String: Any]] = WindowList.describe
+    var isOnASpace: (CGWindowID) -> Bool? = WindowList.isOnASpace
+    var isNamedByItsApp: @Sendable (CGWindowID, pid_t) -> Bool? = WindowAccessibility.isNamed
 }
 
 /// The window list, and what its entries say.
@@ -12,6 +13,11 @@ enum WindowList {
     /// The entries of the windows on the screen, front to back, without the desktop's.
     static func onScreen() -> [[String: Any]] {
         CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    }
+
+    /// Whether `id` shows on this Space or another one. Nil when macOS does not say.
+    static func isOnASpace(_ id: CGWindowID) -> Bool? {
+        NSWindow.windowNumbers(options: [.allApplications, .allSpaces])?.contains(NSNumber(value: id))
     }
 
     static func id(_ info: [String: Any]) -> CGWindowID? { info[kCGWindowNumber as String] as? CGWindowID }

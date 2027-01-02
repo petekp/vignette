@@ -32,6 +32,25 @@ extension LiveWindows {
         }
     }
 
+    /// Asks whether the app closed `window` and keeps it, as AppKit does with one it is not told to release: it is on no Space,
+    /// and its app does not name it. False when that cannot be told.
+    func isClosedAndKept(_ window: Tracked, then: @escaping @MainActor (Bool) -> Void) {
+        let id = window.id, pid = window.pid, isNamed = reader.isNamedByItsApp
+        guard window.host == nil, !window.onScreen, reader.isOnASpace(id) == false else { return then(false) }
+        window.queue.async {
+            let isKept = isNamed(id, pid) == false
+            DispatchQueue.main.async { MainActor.assumeIsolated { then(isKept) } }
+        }
+    }
+
+    /// Takes pin `id` off its window, and the pin goes on as if that had closed.
+    func letGo(of id: Mark.ID) {
+        guard let (mark, window) = placed(id) else { return }
+        remove([id])
+        onMoved?([id])
+        onGone?([Self.translated(mark, by: CGVector(dx: window.frame.minX, dy: window.frame.minY))])
+    }
+
     private static func bringForward(_ pid: pid_t, isRaised: Bool, wasOnScreen: Bool) {
         guard let app = NSRunningApplication(processIdentifier: pid) else { return }
         if app.isHidden { app.unhide() }

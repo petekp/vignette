@@ -42,6 +42,14 @@ enum WindowAccessibility {
         return AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success
     }
 
+    /// Whether the app names the window `id` among its own, as it does one in the Dock. Nil when it did not answer for each
+    /// of them, or without the permission.
+    static func isNamed(_ id: CGWindowID, by pid: pid_t) -> Bool? {
+        guard let app = Self.app(pid), let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
+        let named = windows.map(windowID)
+        return named.contains(id) ? true : named.contains(nil) ? nil : false
+    }
+
     static func isElectron(pid: pid_t) -> Bool {
         guard let bundle = NSRunningApplication(processIdentifier: pid)?.bundleURL else { return false }
         return FileManager.default.fileExists(atPath: bundle.appendingPathComponent("Contents/Frameworks/Electron Framework.framework").path)

@@ -75,6 +75,12 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   - The field stays closed when the pin is not in sight within 3 s, when the stack or the annotator stays up, when another app came forward, and
     when a field by the pointer has words, which no pin would keep. A notice by the pointer then says why (`leaveComing`). It needs none when the
     field went to another pin meanwhile, a hold began or the pin is gone.
+  - An app can close a window and keep it in memory, and then nothing brings it back. When the 3 s are over with that app in front,
+    the chosen pin stays on the screen where it stood, as when a window is gone, and its field opens (`windowDidNotCome`). It stays there
+    when the app shows that window again. The window's other pins wait on. macOS shows such a window on no Space and its app does not
+    name it to Accessibility. One in the Dock is named, one on another Space or in full screen is on a Space, and a hidden app is not
+    in front, so those pins stay with their windows and the notice says so. So they do when it cannot be told, as without the whole
+    Accessibility permission (`LiveWindows.isClosedAndKept`).
   - Without the whole Accessibility permission macOS lets Vignette bring an app forward and not choose among its windows. So a window under
     another window of its own app stays there, and its pin waits on.
 - Stopping an ask, with Esc or its ×, gives its pins back with their words, and the field opens on the newest
