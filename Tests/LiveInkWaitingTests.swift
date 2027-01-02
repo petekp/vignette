@@ -211,14 +211,22 @@ final class LiveInkWaitingTests: LiveInkWaitingCase {
     }
 
     func testUndoBringsBackACommentDeletedAtTheEdgeUnsentOutOfSightAndCounted() throws {
-        for isEmptied in [true, false] {
+        enum Deletion: CaseIterable { case emptied, dropped, trashed }
+        for deletion in Deletion.allCases {
             page.frame.size.width = 400
             try openPastTheEdge()
-            if isEmptied { try deleteAll(in: XCTUnwrap(liveInk.note)) }
+            let note = try XCTUnwrap(liveInk.note)
+            liveInk.followTrash(of: note)
+            if deletion == .emptied { try deleteAll(in: note) }
             runTheMainQueueBlocksDue(within: 0.05)
-            if isEmptied { liveInk.closeField() } else { liveInk.drop(liveInk.pins.unsent) }
+            switch deletion {
+            case .emptied: liveInk.closeField()
+            case .dropped: liveInk.drop(liveInk.pins.unsent)
+            case .trashed: note.content.trash.performClick(nil)
+            }
             runTheMainQueueBlocksDue(within: 0.05)
-            XCTAssertEqual(liveInk.pins.unsent.map(\.words), [])
+            XCTAssertEqual(liveInk.pins.unsent.map(\.words), [], "\(deletion)")
+            XCTAssertNil(liveInk.windows.atEdge)
             counts = []
             liveInk.undoLastChange()
             runTheMainQueue(within: 1) { self.counts == [1] }

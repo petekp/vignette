@@ -160,6 +160,22 @@ struct LiveCommentHistory {
         add([Change(id: id, before: nil, place: place)])
     }
 
+    /// `words` were recognised on a comment once it was deleted: an Undo of its deletion brings them back too. `deleted` is the
+    /// comment as it went, or as the words before these left it.
+    mutating func hear(_ words: String, on deleted: LiveInk.SentPin) {
+        let id = deleted.entry.id
+        var heard = deleted
+        heard.entry.words = words
+        let deletion = Change(id: id, before: Comment(pin: heard))
+        let step = steps.lastIndex { $0.contains { $0.id == id } }
+        if let step, let place = steps[step].firstIndex(where: { $0.id == id }), deleted.entry.hasWords, steps[step][place].before?.words == deleted.entry.words {
+            steps[step][place] = deletion
+        } else {
+            if step == nil { add([Change(id: id, before: nil)]) }
+            add([deletion])
+        }
+    }
+
     /// The field left this comment: what changed since its last step is one step.
     private mutating func settle(_ comment: Comment) {
         let old = settled[comment.id]

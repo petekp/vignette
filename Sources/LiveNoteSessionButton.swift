@@ -127,7 +127,8 @@ private final class SessionLabel: NSView {
         let height = SessionButton.height, words = NoteLayout.labelWidth(title), line = ceil(name.intrinsicContentSize.height)
         logo.frame = CGRect(x: SessionButton.pad, y: (height - NoteLayout.logoSize) / 2, width: NoteLayout.logoSize, height: NoteLayout.logoSize)
         name.frame = CGRect(x: Self.nameX, y: (height - line) / 2, width: words, height: line)
-        chevron.frame = CGRect(x: Self.nameX + words + NoteLayout.gap, y: 0, width: Self.chevronWidth, height: height)
+        let chevronHeight = chevron.image?.size.height ?? 0, drawnHeight = chevron.image?.alignmentRect.height ?? 0
+        chevron.frame = CGRect(x: Self.nameX + words + NoteLayout.gap, y: (height - drawnHeight) / 2, width: Self.chevronWidth, height: chevronHeight)
     }
 
     func settle(duration: CFTimeInterval) {

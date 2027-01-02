@@ -5,10 +5,10 @@ import AppKit
 extension LiveInk {
     /// Holds Z with the chord exactly while the chord is held, no field is open, or its comment's box is selected and was moved last, and there is a change to a comment to
     /// take back, so with nothing to take back it is the frontmost app's. The main run loop asks before each wait
-    /// (`followChanges`). VoiceOver has commands of its own on Control-Option, so while it runs the key is left to it.
+    /// (`followChanges`).
     func holdUndo() {
         let isFree = note == nil || (boxes.selected != nil && undo.history.endsInMove(inSight: undoSight))
-        let mayUndo = isInking && press == nil && isFree && menusWaiting == nil && !NSWorkspace.shared.isVoiceOverEnabled && undo.history.hasStep(inSight: undoSight)
+        let mayUndo = isInking && press == nil && isFree && menusWaiting == nil && Self.undoKeyIsFree && undo.history.hasStep(inSight: undoSight)
         let chordFlags = Settings.shared.data.liveInkChordChoice.flags
         let wanted = mayUndo || undo.repeats != nil ? HotKeySpec.carbonModifiers(chordFlags) : nil
         guard wanted != undo.key?.modifiers else { return }
@@ -18,6 +18,9 @@ extension LiveInk {
         }
         chord?.undoKeyCode = undo.key?.code
     }
+
+    /// VoiceOver has commands of its own on Control-Option, so while it runs Z is left to it.
+    static var undoKeyIsFree: Bool { !NSWorkspace.shared.isVoiceOverEnabled }
 
     private func undoPressed() {
         guard undo.repeats == nil else { return }

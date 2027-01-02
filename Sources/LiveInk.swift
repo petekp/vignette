@@ -120,8 +120,8 @@ final class LiveInk {
     /// Watches for the Esc that cancelled the hold to come up. Until it does, its repeats go nowhere.
     var escapeRepeats: Timer?
     var undo = CommentUndo()
-    /// Takes the repeats of the Return that sent.
-    let heldReturn = LiveHeldReturn()
+    /// Takes the repeats of a key that sent or deleted.
+    let heldKey = LiveHeldKey()
     /// Keeps Esc live ink's from the chord's release until the person goes elsewhere.
     var escapeAfterRelease: LiveEscapeAfterRelease?
     /// Keeps the keys typed for the note's field (`holdKeyTap`), and whether it is off until the
@@ -133,7 +133,7 @@ final class LiveInk {
     /// The press under way while inking, which places a pin or opens one.
     var press: Press?
     let waiting = WaitingComments()
-    /// When the person turned to the pin the field is on: the press that placed or clicked it, or Return.
+    /// When the person turned to the pin the field is on: its press, Return or an Undo.
     var turnedAt = Date()
     /// This hold placed a pin or opened one, or the person pressed on the field, so its keys are the field's.
     var holdUsesNote = false
@@ -809,8 +809,7 @@ final class LiveInk {
     private func endConversation() {
         veil.lift(because: "the pins were cleared")
         pins = LivePins()
-        undo.goneOwedWords = [:]
-        undo.backByWords = []
+        undo.forgetOwedWords()
         press = nil
         closeNote()
         stopListening()

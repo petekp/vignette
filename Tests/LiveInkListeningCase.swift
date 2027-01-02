@@ -72,7 +72,7 @@ class LiveInkListeningCase: XCTestCase {
         liveInk.chordShowsCursor = true
         liveInk.keyTapEnded = true
         let note = LiveNotePopover(at: place(on: pin))
-        let window = KeyWindow(contentRect: CGRect(x: 200, y: 400, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
+        let window = KeyWindow(contentRect: CGRect(x: 200, y: 400, width: 400, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = note.content
         self.window = window

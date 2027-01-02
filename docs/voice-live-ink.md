@@ -28,6 +28,7 @@ The menu bar menu names the switch as the Live Ink tab does.
 | The note's placeholder, when speech could not start | The reason it gives: This Mac can't turn speech into words on its own yet. / Speech recognition isn't available right now. / Vignette couldn't find a microphone. / Vignette couldn't start the microphone. / Vignette couldn't start listening. |
 | Beside the pointer, as the pointer becomes the Comment cursor without Screen Recording (`LiveInk.screenRecordingNotice`) | Live ink needs Screen Recording to see the window under your pins. You can allow it in System Settings. |
 | The note's Return hint | ↩ with one pin or none, "Next ↩" while another unsent pin has no words, "Send *n* ↩" when Return sends several. Its tooltips: Return asks / Return goes to the next pin / Return sends every pin |
+| The note's trash | Its tooltip and its VoiceOver label: Delete comment |
 | The last of a reply's buttons (`LiveAnswerActions.replyTitle`) | Reply |
 | The field Reply opens, empty | Reply to *agent* |
 | The button beside that field (`LiveAnswerActions.cancelTitle`) | Cancel |

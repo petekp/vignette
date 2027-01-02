@@ -19,7 +19,7 @@ How Esc backs out of live ink, one step per press. The rest of live ink's rules,
   6. Take the unsent pins in sight that have no words off the screen (`discard-pins`), once the field is closed, while the
      chord is held, right after the release, or with the pointer on one of them. An answer's marks they
      took come back. A pin with words stays, whatever the pointer is on (`LivePins.takenByEsc`). To remove one, the person
-     opens it and empties it: Return or Esc then takes it. Undo brings it back (`docs/live-ink-undo.md`).
+     opens it and clicks the trash in its note (`docs/live-ink-note.md`), or empties it: Return or Esc then takes it. Undo brings it back (`docs/live-ink-undo.md`).
   7. End the hold (`cancel-hold`), while the chord is held or a press outlives it. Listening stops and
      words heard for no pin go.
   8. Close Reply's field, keeping its draft (`close-reply-field`).

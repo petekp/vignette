@@ -44,9 +44,15 @@ The comment field on a person's pin, which the code calls the note (`LiveNotePop
   about, never the unsent pins, and the note stays with its words. ⌘⌫ deletes the typed line, as in any text field. Its target starts on a session chosen lately, the session building the page, or a
   responder (`docs/live-ink-sessions.md` says which), and lists the sessions Send lists after the
   responders. Tab picks the next target in that list and
-  Shift+Tab the one before, round from either end, without opening it. Down opens it. Sending settles the note into the look of
+  Shift+Tab the one before, round from either end, without opening it. Down opens it. At the row's end is the trash
+  (`NoteTrash`), while the note hangs from an unsent pin, with words or without. One click takes the comment away with its
+  words, with no question, because Undo brings it back (`LiveInk.deleteOpenComment`). While VoiceOver runs Undo has no key, so the first press
+  only has VoiceOver say "Press again to delete this comment", and a second within five seconds deletes it. The later clicks of a double or triple click are not one, nor are a held key's repeats. Space held on the button reaches no app (`LiveHeldKey`). It keeps its place there and the ↩ is to its left, so it never moves under
+  the pointer as the ↩ changes its words. Both are symbols (`NoteLayout.icon`), about as high as each other with lines as thick,
+  and of one strength at rest with the words before the ↩. The trash stands apart (`NoteLayout.trashGap`), and only it is a button and strengthens under the pointer. For as long as a double click takes after the note came up, grew or moved, a press
+  where the pointer already rested does nothing, nor does the second of a double click: both were meant for what the button came over. The second click of a double click that deleted goes nowhere (`SecondClickPanel`), since the app under the note would take it. Sending settles the note into the look of
   the conversation over 0.18 s (`NoteContent.settle`): the target's button loses its
-  chevron, its label greys, the ↩ fades and the rim light starts. The conversation, the reply's
+  chevron, its label greys, the ↩ and the trash fade and the rim light starts. The conversation, the reply's
   popover, then comes up over it at the same size with the same pixels, and the note goes three
   display refreshes later (`LiveNotePopover.handOver`, `WindowRemoval`). The note's alpha drops to
   0 in the commit that shows the conversation, because two glass popovers over each other darken for
