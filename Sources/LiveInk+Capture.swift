@@ -50,7 +50,7 @@ extension LiveInk {
         let plan = picturePlan(for: new), windows = windowFrames(of: person)
         let earlier = prepared.flatMap { $0.of.canStandIn(for: person, windows: windows) && $0.plan == plan ? $0.done.packet : nil }
         // Text is read one picture at a time, so one still being read would hold this one up, and Return with it.
-        dropPrepared()
+        prepared?.packet.cancel()
         let inkWindows = inkWindows(of: person)
         let ui = Settings.shared.data.ui
         let (glances, glanced) = AsyncStream<LivePacket.Glance>.makeStream()
@@ -95,49 +95,8 @@ extension LiveInk {
 
     /// Lets go of the capture, and stops its reading, which others wait for.
     func dropPrepared() {
-        keepPictures()
         prepared?.packet.cancel()
         prepared = nil
-    }
-
-    /// The capture is about to go. It stays the picture of each unsent pin whose place it shows.
-    private func keepPictures() {
-        guard let prepared, let packet = prepared.done.packet else { return }
-        let kept = Prepared(of: prepared.of, plan: prepared.plan, packet: Task { packet }, done: packet)
-        for entry in pins.unsent where shows(prepared, placeOf: entry.id) { waiting.pictures[entry.id] = kept }
-    }
-
-    /// Lets go of a pin's kept picture once the pin is not the person's to send, or a newer picture shows its place. The main
-    /// run loop asks before each wait.
-    func letGoOfPictures() {
-        guard !waiting.pictures.isEmpty else { return }
-        let unsent = Set(pins.unsent.map(\.id)), newest = prepared.flatMap { $0.done.packet == nil ? nil : $0 }
-        waiting.pictures = waiting.pictures.filter { id, _ in unsent.contains(id) && newest.map { shows($0, placeOf: id) } != true }
-    }
-
-    private func shows(_ capture: Prepared, placeOf id: Mark.ID) -> Bool {
-        windows.window(of: id).map { capture.of.showsPlace(of: id, on: $0) } == true
-    }
-
-    /// The picture made before this ask that it takes, if one will do, and where the marks are in it. `fresh` are the pins no ask has been about.
-    func pictureMade(of asking: [Mark], fresh: Set<Mark.ID>) -> (ink: [Mark], prepared: Prepared)? {
-        keepPictures()
-        return lastPictureOfPlace(of: asking, fresh: fresh) ?? prepared.flatMap { prepared in
-            prepared.of.marks(for: asking, fresh: fresh, windows: windowFrames(of: asking)).map { ($0, prepared) }
-        }
-    }
-
-    /// The last picture that shows the place of one of these pins, when its window no longer reaches that place.
-    private func lastPictureOfPlace(of asking: [Mark], fresh: Set<Mark.ID>) -> (ink: [Mark], prepared: Prepared)? {
-        guard let id = fresh.first(where: { windows.edgePast($0) == .window }), let (mark, window) = windows.placed(id), let place = mark.livePin?.place,
-              var last = [prepared, waiting.pictures[id]].compactMap({ $0 }).first(where: { shows($0, placeOf: id) }) else { return nil }
-        // The person may have moved it since.
-        last.move(id, to: place, on: window.id)
-        guard shows(last, placeOf: id), let of = last.of.asLastPicture(of: asking, fresh: fresh) else { return nil }
-        var picture = Prepared(of: of, plan: last.plan, packet: last.packet, done: last.done.packet)
-        picture.redraw()
-        Log.write("[live-ink] the picture is the last one that shows the place of pin \(mark.livePin?.number ?? 0)")
-        return (of.ink, picture)
     }
 
     func windowFrames(of marks: [Mark]) -> [CGWindowID: CGRect] {

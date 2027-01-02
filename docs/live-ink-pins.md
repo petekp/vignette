@@ -83,17 +83,16 @@ part, are in `docs/live-ink.md`. The comment field's own rules are in `docs/live
   the person stops talking passes over that pin (`LiveInk.doneListening`).- An ask that fails gives its pins back too, and its failure hangs beside them. The field stays where it is and
   takes no keys, since the person may be typing elsewhere by then. A click on a pin opens it, and closing the
   failure leaves the pins.
-- When a window closes or its display goes, an unsent pin with words stays where it stood on the screen. Where the
-  menu bar or the Dock would hide all of it, or no screen is, it moves the least way into sight (`LiveInk.offsetIntoSight`). So does the pin the field is on, and a pin whose ask is under way, since the ask may
+- When a window closes or its display goes, an unsent pin with words stays where it stood on the screen, or the least
+  way from there that brings it into sight, past the menu bar, the Dock and the screen's edge (`LiveInk.offsetIntoSight`).
+  So does the pin the field is on, and a pin whose ask is under way, since the ask may
   give it back, and a pin whose final words are still on their way. The field keeps the keys if it had them. The window's other pins go.
 - The picture sent shows the pins where they were as it was taken. One taken as a pin was placed is sent only
   while the pins' windows stand where they stood then. A picture that shows a menu is sent even after a window
   moved, with the pins' places from that moment (`LiveCapturedInk`). So is the picture of a window that has closed
   since, as long as the pins stayed where they stood, or only came out from under the Dock.
-- A pin past its window's edge is sent with the last picture that showed its place, at that picture's size
-  (`LiveInk.lastPictureOfPlace`). Each unsent pin keeps at most one such picture (`waiting.pictures`), until it is sent or
-  deleted or a newer picture shows its place. Without one, or beside a pin that picture does not show, its words go
-  without its place.
+- A pin past its window's edge is sent with its words and the window as it is now, and the message says that the picture does not
+  show the pin. A notice says so as the field opens there.
 - Placing a pin reads the text of the page again. The reads run one at a time and off Swift's thread pool
   (`LivePacket.reading`).
 - Return waits while a pin it would send, take away or go on to is still to get its final words from speech

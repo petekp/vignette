@@ -252,6 +252,7 @@ final class LiveWindowsLiftTests: XCTestCase {
     func testACommentOnAWindowOpenedAgainWhileItsPopoverClosesTurnsThatOneRound() throws {
         let liveInk = LiveInk(mayInk: { true }), host = titled(.normal), id = UUID(), style = UITweaks().markStyle
         let tracked = track(id, on: host, in: liveInk.windows)
+        liveInk.windows.reader.onScreen = { WindowList.describe([tracked.id]) }
         defer { [tracked.overlay, host].forEach { $0.close() } }
         XCTAssertNotEqual(tracked.frame.origin, .zero)
         let pin = LivePin(number: 1, at: .point(CGPoint(x: 60, y: 60)), on: CGRect(origin: .zero, size: tracked.frame.size), markStyle: style)

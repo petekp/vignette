@@ -25,9 +25,7 @@ final class WaitingComments {
     var pins: Set<Mark.ID> = [] { didSet { if pins.count != oldValue.count { onCount?() } } }
     var onCount: (() -> Void)?
     var coming: Coming?
-    /// For comments the newest picture does not show in their place, the last one that did (`LiveInk.keepPictures`).
-    var pictures: [Mark.ID: LiveInk.Prepared] = [:]
-    /// Says why a chosen comment did not open.
+    /// Says why a chosen comment did not open, or what its picture leaves out.
     var notice: LiveInkOverlay?
 
     var frontApp: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
@@ -201,7 +199,7 @@ extension LiveInk {
     }
 
     /// On an overlay of its own, over the stack and the annotator, so that no comment rises over them with it.
-    private func say(_ reason: String) {
+    func say(_ reason: String) {
         let pointer = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? NSScreen.main,
               let display = Self.display(of: screen) else { return }

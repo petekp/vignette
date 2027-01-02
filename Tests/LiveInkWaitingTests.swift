@@ -233,10 +233,9 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
 
     private var drawnArea: CGRect? { if case .area(let area, _) = liveInk.boxPlace(a) { area } else { nil } }
 
-    private func openPastTheEdge(pictured: Bool = false) throws {
+    private func openPastTheEdge() throws {
         _ = try write("make it blue")
         liveInk.closeField()
-        if pictured { try picture(page) }
         page.frame.size.width = 100
         look()
         XCTAssertEqual(liveInk.waitingComments.map(\.hidden), ["past the window's edge"])
@@ -298,6 +297,7 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         runTheMainQueue(within: 1) { self.drawnArea == self.ownArea }
         XCTAssertEqual(ownArea, CGRect(x: 60, y: 60, width: 120, height: 80))
         XCTAssertEqual(liveInk.pins.open, a)
+        XCTAssertNotNil(liveInk.waiting.notice, "the picture leaves its place out")
         try expectTheFieldAtTheMarker()
         page.frame.size.width = 100
         look()
@@ -328,25 +328,19 @@ final class LiveInkWaitingTests: LiveInkListeningCase {
         }
     }
 
-    func testACommentSentFromPastTheEdgeTakesTheLastPictureThatShowedItsPlace() throws {
-        try openPastTheEdge(pictured: true)
-        let then = CGRect(origin: page.frame.origin, size: CGSize(width: 400, height: 300))
-        page.frame.origin.x += 30
-        look()
-        runTheMainQueueBlocksDue(within: 0.05)
-        XCTAssertEqual(liveInk.waiting.pictures.count, 1)
+    func testStoppingTheAnswerToACommentSentFromTheEdgeShowsItThereAgainWithItsField() throws {
+        try openPastTheEdge()
         _ = liveInk.askAsCommand("make it blue", to: .claude, sendingTo: (inbox, "Blue"))
-        let sent = try XCTUnwrap(liveInk.captures.values.first)
-        var drawn: LivePacket?
-        Task { drawn = try? await sent.packet.value }
-        runTheMainQueue(within: 5) { drawn != nil }
-        let packet = try XCTUnwrap(drawn)
-        XCTAssertEqual(packet.frame, then)
-        XCTAssertEqual(sent.of.ink.compactMap(\.livePin?.area), [CGRect(x: 60, y: 60, width: 120, height: 80).offsetBy(dx: then.minX, dy: then.minY)])
-        XCTAssertEqual(sent.of.ink.compactMap(\.livePin?.words), ["make it blue"])
-        XCTAssertTrue(sent.of.ink.allSatisfy(packet.shows))
-        liveInk.letGoOfPictures()
-        XCTAssertTrue(liveInk.waiting.pictures.isEmpty)
+        liveInk.followEdge()
+        XCTAssertNil(liveInk.windows.atEdge)
+        liveInk.closeNote()
+        liveInk.stop(try XCTUnwrap(liveInk.newestToStop()))
+        XCTAssertEqual(liveInk.pins.open, a)
+        XCTAssertEqual(liveInk.windows.atEdge, a)
+        XCTAssertTrue(try isShown())
+        XCTAssertEqual(ownArea, CGRect(x: 60, y: 60, width: 120, height: 80))
+        runTheMainQueue(within: 1) { self.drawnArea?.minX == 0 }
+        try expectTheFieldAtTheMarker()
     }
 
     func testTheFieldGoesToTheMarkerWhenTheWindowClosesUnderACommentAtItsEdge() throws {

@@ -2,7 +2,7 @@ import AppKit
 
 // MARK: A comment past an edge, while its field is open
 
-/// The person chose a comment whose place is past the edge of its window or of the screen. Its marker and its field are at the
+/// The person chose a comment, or stopped the answer to one, whose place is past the edge of its window or of the screen. Its marker and its field are at the
 /// nearest point they can see for as long as the field is open. Its place stays the same, and with it what the comment points
 /// at, its picture and its steps of Undo.
 extension LiveInk {
@@ -17,12 +17,12 @@ extension LiveInk {
         // It was out of sight, so what was left of its last motion is over.
         boxes.motions[id] = nil
         draw(id, at: place, from: Self.comesInFrom)
-        Log.write("[live-ink] the chosen comment is shown at the edge it is past")
+        if windows.edgePast(id) == .window { say("This spot is outside the window. Make the window larger to include it in the picture.") }
+        Log.write("[live-ink] the comment is shown at the edge it is past")
     }
 
     /// The main run loop asks before each wait, so the marker goes along as its window moves or grows.
     func followEdge() {
-        letGoOfPictures()
         guard let id = windows.atEdge else { return }
         let isOpen = pins.open == id && pins.entry(id) != nil && !pins.isSent(id)
         if !isOpen { windows.atEdge = nil }
